@@ -34,7 +34,7 @@ canvas{width:100%;height:100%;display:block;object-fit:cover;image-rendering:pix
 #image::after{content:"";position:absolute;inset:0;background:linear-gradient(#070a1cd9,#070a1c99 45%,#070a1c00 78%);pointer-events:none;transition:opacity .4s}
 #image.nu::after,#image.nu #cues{opacity:0}
 /* Traduction : les phrases s'ajoutent l'une après l'autre et restent affichées */
-#cues{position:absolute;inset:0;z-index:1;padding:5cqw 4cqw 3cqw;overflow-y:auto;scrollbar-width:none;color:#fff;font-family:var(--kh);line-height:1.55;letter-spacing:.05em;font-kerning:none;font-variant-ligatures:none;text-shadow:0 0 6px #070a1c,0 1px 2px #070a1c;transition:opacity .4s}
+#cues{position:absolute;inset:0;z-index:1;padding:5cqw 4cqw 3cqw;overflow-y:auto;scrollbar-width:none;color:#fff;font-family:var(--kh);line-height:1.55;letter-spacing:.05em;text-shadow:0 0 6px #070a1c,0 1px 2px #070a1c;transition:opacity .4s}
 #cues.plein{background:#070a1c80}
 .phrase{margin-bottom:.6em}
 .phrase:nth-child(even){padding-left:6cqw}
@@ -201,6 +201,7 @@ function paginer() {
     for (let i = 0; i < L; i = fin[i]) N++;
   }
   const rentre = l => { c.replaceChildren(...l.flatMap(x => phrases(x)).map(x => { const e = document.createElement('p'); e.className = 'phrase'; for (const w of x.split(' ')) { const i = document.createElement('i'); i.textContent = w; e.append(i, ' '); } return e; })); return c.scrollHeight <= c.clientHeight; };
+  c.style.paddingRight = 'calc(4cqw + 5px)'; // marge : les lettres animées une à une prennent un peu plus de place
   let o;
   for (let e = 0; e < 6; e++) { // une partie de plus si la traduction déborde de l'image
     const q = decouper(m, N + e, fin); if (!q) break;
@@ -210,7 +211,7 @@ function paginer() {
   z.classList.toggle('multi', o.length > 1);
   // La traduction s'accumule sur l'image tant qu'il reste de la place
   let deb = 0; o.forEach((p, k) => { if (k > deb && !rentre(o.slice(deb, k + 1).map(x => x.fr))) deb = k; p.e = deb; });
-  pages = o;
+  c.style.paddingRight = ''; pages = o;
 }
 function tourner(k, anime) {
   page = k; ecrire(mots(st.n), pages[k].i, pages[k].j); $('read').scrollTop = 0;
