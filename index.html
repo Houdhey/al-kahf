@@ -34,13 +34,16 @@ canvas{width:100%;height:100%;display:block;object-fit:cover;image-rendering:pix
 #image::after{content:"";position:absolute;inset:0;background:linear-gradient(#070a1cd9,#070a1c99 45%,#070a1c00 78%);pointer-events:none;transition:opacity .4s}
 #image.nu::after,#image.nu #cues{opacity:0}
 /* Traduction : les phrases s'ajoutent l'une après l'autre et restent affichées */
-#cues{position:absolute;inset:0;z-index:1;padding:5cqw 4cqw 3cqw;overflow-y:auto;scrollbar-width:none;color:#fff;font-family:var(--kh);line-height:1.42;letter-spacing:.05em;text-shadow:0 0 6px #070a1c,0 1px 2px #070a1c;transition:opacity .4s}
+#cues{position:absolute;inset:0;z-index:1;padding:5cqw 4cqw 3cqw;overflow-y:auto;scrollbar-width:none;color:#fff;font-family:var(--kh);line-height:1.55;letter-spacing:.05em;font-kerning:none;font-variant-ligatures:none;text-shadow:0 0 6px #070a1c,0 1px 2px #070a1c;transition:opacity .4s}
 #cues.plein{background:#070a1c80}
-.phrase{margin-bottom:.45em}
+.phrase{margin-bottom:.6em}
 .phrase:nth-child(even){padding-left:6cqw}
 .phrase i{font-style:normal;white-space:nowrap}
 .phrase span{opacity:0;animation:devoile .5s ease-out var(--t) forwards}
 .fini .phrase span,.phrase.deja span{animation:none;opacity:1}
+/* En lecture, la traduction avance avec la voix */
+.voix .phrase:not(.deja) span{animation:none;opacity:0;transition:opacity .4s}
+.voix .phrase:not(.deja) span.vu{opacity:1}
 @keyframes devoile{to{opacity:1}}
 
 #texte{background:#f3f5fb;display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr);min-height:0}
@@ -59,8 +62,12 @@ canvas{width:100%;height:100%;display:block;object-fit:cover;image-rendering:pix
 #zone{position:relative;min-height:0}
 #read{height:100%;overflow-y:auto;scrollbar-width:none;padding:0 8px;display:flex;-webkit-overflow-scrolling:touch}
 #ar{margin:auto;width:100%;padding:2px 0 4px .5em;font-family:"Amiri Quran",serif;line-height:2.05;text-align:center;color:#000;border-radius:10px}
-#ar.mushaf{line-height:1.65;padding:.22em .2em 0}
-#ar.lu{background:#fef3c6;box-shadow:0 5px #fef3c6} /* verset en cours de récitation */
+#ar.mushaf{line-height:1.9;padding:.1em .2em 0}
+#ar{position:relative;isolation:isolate}
+/* Récitation : le jaune glisse d'un mot à l'autre */
+#ici{position:absolute;left:0;top:0;z-index:-1;border-radius:8px;background:#fef3c6;opacity:0;transition:transform .32s cubic-bezier(.4,0,.2,1),width .32s cubic-bezier(.4,0,.2,1),opacity .2s}
+#ar.lu #ici.la{opacity:1}
+#ici.saut{transition:none}
 #ar .b{display:block;font-size:.72em;color:var(--barre)}
 /* Verset en plusieurs parties : la taille ne change pas, on tourne la page */
 .multi #read{padding-bottom:30px}
@@ -139,22 +146,32 @@ function police(p) {
   return POLICES[p];
 }
 const besoin = n => (n === 1 ? [1] : []).concat(GLYPHES[n - 1][0]);
+let motVu = -1; // mot surligné
 const mushaf = n => besoin(n).every(p => POLICES[p]?.status === 'loaded');
 function ecrire(m, i, j) {
   const p = $('ar'), g = mushaf(st.n), page = 'p' + GLYPHES[st.n - 1][0]; p.textContent = '';
   p.classList.toggle('mushaf', g); p.style.fontFamily = g ? page : '';
   // Les glyphes ne se lisent pas à voix haute : le vrai texte est donné aux lecteurs d'écran.
   if (g) { p.setAttribute('role', 'img'); p.setAttribute('aria-label', m.slice(i, j).join(' ')); } else { p.removeAttribute('role'); p.removeAttribute('aria-label'); }
-  const b0 = st.n === 1 ? 4 : 0, mot = g ? (a, z) => GLYPHES[st.n - 1].slice(a - b0 + 1, z - b0 + 1).join(' ') : (a, z) => afficher(m.slice(a, z).join(' '));
+  const b0 = st.n === 1 ? 4 : 0;
+  let ou = p;
   // La source place la basmala devant le verset 1 : on l'affiche sur sa propre ligne, sans rien modifier.
-  if (i < b0) { const b = document.createElement('span'), z = Math.min(b0, j); b.className = 'b'; if (g) b.style.fontFamily = 'p1'; b.textContent = g ? BASMALA.slice(i, z).join(' ') : afficher(m.slice(i, z).join(' ')); p.append(b); i = b0; }
-  if (i < j) p.append(mot(i, j));
+  if (i < b0) { ou = document.createElement('span'); ou.className = 'b'; if (g) ou.style.fontFamily = 'p1'; p.append(ou); }
+  for (let k = i; k < j; k++) {
+    if (k === b0) ou = p;
+    const e = document.createElement('span'); e.dataset.m = k;
+    e.textContent = !g ? afficher(m[k]) : k < b0 ? BASMALA[k] : GLYPHES[st.n - 1][k - b0 + 1];
+    if (ou.lastChild) ou.append(' '); ou.append(e);
+  }
+  const c = document.createElement('i'); c.id = 'ici'; p.append(c); motVu = -1;
 }
 function decouper(m, N, fin) { // N parties équilibrées, coupées de préférence sur un signe de pause
   const len = [0]; for (const x of m) len.push(len[len.length - 1] + x.length);
+  // on évite de tourner la page au milieu d'un passage que le récitateur reprend
+  const reprises = MOTS[st.n - 1].flatMap((x, q, M) => q && x[1] <= M[q - 1][1] ? [[x[1], M[q - 1][1]]] : []);
   const L = m.length, moy = len[L] / N, C = Array.from({ length: N + 1 }, () => Array(L + 1).fill(Infinity)), P = C.map(a => a.slice()); C[0][0] = 0;
   for (let k = 1; k <= N; k++) for (let i = 0; i < L; i++) if (C[k - 1][i] < Infinity) for (let j = i + 1; j <= fin[i]; j++) {
-    const c = C[k - 1][i] + ((len[j] - len[i]) / moy - 1) ** 2 + (j === L || ARRET.test(m[j - 1]) ? 0 : .3);
+    const c = C[k - 1][i] + ((len[j] - len[i]) / moy - 1) ** 2 + (j === L || ARRET.test(m[j - 1]) ? 0 : .3) + (reprises.some(([a, b]) => a < j && j <= b) ? .8 : 0);
     if (c < C[k][j]) { C[k][j] = c; P[k][j] = i; }
   }
   if (C[N][L] === Infinity) return null;
@@ -183,15 +200,16 @@ function paginer() {
     for (let i = 0, j = 1; i < L; i++) { j = Math.max(j, i + 1); while (j < L && (ecrire(m, i, j + 1), tient())) j++; fin[i] = j; }
     for (let i = 0; i < L; i = fin[i]) N++;
   }
-  const montre = l => { c.replaceChildren(...l.flatMap(x => phrases(x)).map(x => { const e = document.createElement('p'); e.className = 'phrase'; e.textContent = x; return e; })); return c.scrollHeight <= c.clientHeight; };
+  const rentre = l => { c.replaceChildren(...l.flatMap(x => phrases(x)).map(x => { const e = document.createElement('p'); e.className = 'phrase'; for (const w of x.split(' ')) { const i = document.createElement('i'); i.textContent = w; e.append(i, ' '); } return e; })); return c.scrollHeight <= c.clientHeight; };
   let o;
   for (let e = 0; e < 6; e++) { // une partie de plus si la traduction déborde de l'image
     const q = decouper(m, N + e, fin); if (!q) break;
-    traduire(text[st.n - 1][1], q); o = q; if (q.every(p => montre([p.fr]))) break;
+    traduire(text[st.n - 1][1], q); o = q; if (q.every(p => rentre([p.fr]))) break;
   }
+  while (!o.every(p => rentre([p.fr])) && parseFloat(c.style.fontSize) > 12) c.style.fontSize = parseFloat(c.style.fontSize) - .5 + 'px'; // dernier recours
   z.classList.toggle('multi', o.length > 1);
   // La traduction s'accumule sur l'image tant qu'il reste de la place
-  let deb = 0; o.forEach((p, k) => { if (k > deb && !montre(o.slice(deb, k + 1).map(x => x.fr))) deb = k; p.e = deb; });
+  let deb = 0; o.forEach((p, k) => { if (k > deb && !rentre(o.slice(deb, k + 1).map(x => x.fr))) deb = k; p.e = deb; });
   pages = o;
 }
 function tourner(k, anime) {
@@ -224,15 +242,15 @@ function phrases(s) {
   return join(l, LONG);
 }
 const PAR_LETTRE = 30, PAUSE = 650;
-let finA = 0;
+let finA = 0, montre = 0, lettres = []; // lettres de la partie affichée, dans l'ordre
 function jouer(anime) {
-  const b = $('cues'); b.replaceChildren(); b.className = still.matches || !anime ? 'fini' : ''; $('image').classList.remove('nu'); b.scrollTop = 0;
+  const b = $('cues'); b.replaceChildren(); b.className = lecture ? 'voix' : still.matches || !anime ? 'fini' : ''; lettres = []; montre = 0; $('image').classList.remove('nu'); b.scrollTop = 0;
   let t = 400;
   for (let k = pages[page].e; k <= page; k++) for (const p of phrases(pages[k].fr)) {
     const e = document.createElement('p'); e.className = k < page ? 'phrase deja' : 'phrase';
     for (const mot of p.split(' ')) {
       const m = document.createElement('i'); if (e.firstChild) e.append(' ');
-      for (const c of mot) { const x = document.createElement('span'); x.textContent = c; x.style.setProperty('--t', t + 'ms'); m.append(x); if (k === page) t += PAR_LETTRE; }
+      for (const c of mot) { const x = document.createElement('span'); x.textContent = c; x.style.setProperty('--t', t + 'ms'); m.append(x); if (k === page) { t += PAR_LETTRE; lettres.push(x); } }
       e.append(m); if (k === page) t += PAR_LETTRE;
     }
     if (k === page) t += PAUSE;
@@ -244,7 +262,7 @@ function jouer(anime) {
 // Toucher l'image : tout afficher tout de suite, puis masquer ou remontrer le texte
 $('image').onclick = () => {
   const b = $('cues');
-  if (!b.classList.contains('fini') && performance.now() < finA) b.classList.add('fini');
+  if (b.classList.contains('voix') || (!b.classList.contains('fini') && performance.now() < finA)) { b.classList.remove('voix'); b.classList.add('fini'); }
   else { b.classList.add('fini'); $('image').classList.toggle('nu'); }
 };
 
@@ -291,10 +309,10 @@ addEventListener('keydown', e => {
   if (e.key === 'ArrowRight') act('next'); if (e.key === 'ArrowLeft') act('prev');
 });
 
-/* ---------- Récitation : un fichier par verset, MOTS donne le début de chaque mot (recitation.js) ---------- */
+/* ---------- Récitation : un fichier par verset, MOTS donne l'instant de chaque mot récité (recitation.js) ---------- */
 const au = new Audio(), fichier = n => `audio/${String(n).padStart(3, '0')}.m4a`;
 let lecture = false; au.preload = 'auto';
-const debut = k => k ? MOTS[st.n - 1][pages[k].i] : 0;
+const debut = k => k ? MOTS[st.n - 1].find(x => x[1] === pages[k].i)[0] : 0;
 function bouton() {
   const b = $('son'); b.classList.toggle('on', lecture); $('ar').classList.toggle('lu', lecture); b.setAttribute('aria-label', lecture ? 'Mettre la récitation en pause' : 'Écouter la récitation');
   b.querySelector('path').setAttribute('d', lecture ? 'M5 3h5v18H5zM14 3h5v18h-5z' : 'M6 3l15 9-15 9z');
@@ -304,7 +322,7 @@ function lire() { // lit le verset affiché, à partir de la partie affichée
   const f = fichier(st.n);
   if (au.dataset.f !== f || au.error) { au.dataset.f = f; au.src = f; }
   if (au.ended && page === pages.length - 1) { if (page) tourner(0, false); caler(); } // verset terminé : on le reprend du début
-  lecture = true; bouton();
+  lecture = true; bouton(); $('cues').classList.remove('fini'); $('cues').classList.add('voix'); montre = 0; lettres.forEach(x => x.classList.remove('vu'));
   if (!enPause()) caler();
   au.play().catch(e => { if (e.name !== 'AbortError') muet(); });
 }
@@ -312,14 +330,53 @@ function lire() { // lit le verset affiché, à partir de la partie affichée
 const enPause = () => au.currentTime > debut(page) && au.currentTime < (page < pages.length - 1 ? debut(page + 1) : au.duration - .2);
 function caler() { au.currentTime = debut(page); }
 function taire() { lecture = false; au.pause(); bouton(); }
-function muet() { taire(); $('rec').textContent = 'Son indisponible'; }
-au.onended = taire; // on s'arrête à la fin du verset affiché
+function finir() { taire(); $('cues').classList.remove('voix'); $('cues').classList.add('fini'); }
+function muet() { finir(); $('rec').textContent = 'Son indisponible'; }
+au.onended = finir; // on s'arrête à la fin du verset affiché
 au.onpause = () => { if (lecture && !au.ended && au.readyState > 2 && !au.seeking) taire(); }; // appel, casque débranché...
-au.ontimeupdate = () => { // la page tourne quand la récitation y arrive
-  if (!lecture || au.seeking || au.dataset.f !== fichier(st.n)) return;
-  const k = pages.findLastIndex((p, i) => debut(i) <= au.currentTime + .15);
-  if (k > page) tourner(k, true);
-};
+// À chaque image : page, mot surligné et traduction suivent la voix
+function suivre() {
+  if (!lecture || au.seeking || !pages.length || au.dataset.f !== fichier(st.n)) return;
+  const t = au.currentTime + .08, M = MOTS[st.n - 1], q = Math.max(0, M.findLastIndex(x => x[0] <= t)), w = M[q][1];
+  // Le récitateur reprend parfois quelques mots après une respiration : le jaune recule avec lui
+  const k = pages.findLastIndex(p => p.i <= w); if (k !== page) tourner(k, true);
+  if (w !== motVu) surligner(w);
+  if (!$('cues').classList.contains('voix')) return;
+  montre = Math.max(montre, Math.ceil(avance(q, t, M) * lettres.length)); // la traduction, elle, ne recule pas
+  const n = montre;
+  for (let i = 0; i < lettres.length; i++) lettres[i].classList.toggle('vu', i < n);
+}
+function surligner(w) {
+  const e = $('ar').querySelector(`[data-m="${w}"]`), c = $('ici'); if (!e) return;
+  const f = parseFloat(getComputedStyle(e).fontSize), h = f * 1.62, y = e.offsetTop + e.offsetHeight / 2 - h / 2, saut = motVu < 0 || Math.abs(y - c.y) > 4;
+  // Changement de ligne : le jaune réapparaît sur la nouvelle ligne au lieu de traverser le texte
+  if (saut) { c.className = 'saut'; }
+  c.y = y; c.style.width = e.offsetWidth + 8 + 'px'; c.style.height = h + 'px'; c.style.transform = `translate(${e.offsetLeft - 4}px,${y}px)`;
+  if (saut) c.offsetWidth;
+  c.className = 'la'; motVu = w;
+}
+// Part de la traduction à montrer : la longueur récitée, recalée sur les arrêts quand une phrase française finit au même endroit
+const REPERES = new WeakMap();
+function avance(q, t, M) {
+  const p = pages[page], L = x => x.replace(/[^\u0621-\u064A\u0671]/g, '').length;
+  if (!REPERES.has(p)) {
+    const m = mots(st.n);
+    const c = [0]; for (let k = p.i; k < p.j; k++) c.push(c[c.length - 1] + L(m[k]));
+    const T = c[c.length - 1], A = [], cle = [[0, 0]], plein = p.fr.replace(/ /g, '').length; let q = 0;
+    for (let k = p.i; k < p.j - 1; k++) if (ARRET.test(m[k])) A.push(c[k - p.i + 1] / T);
+    for (const x of p.fr.split(/(?<=[.;!?:][»)\]]?) (?![»:;!?])/).slice(0, -1)) {
+      q += x.replace(/ /g, '').length; const f = q / plein, a = A.filter(a => a > cle[cle.length - 1][0] + .03).sort((a, b) => Math.abs(a - f) - Math.abs(b - f))[0];
+      if (a && Math.abs(a - f) < .13) cle.push([a, f]);
+    }
+    cle.push([1, 1]); REPERES.set(p, { c, cle });
+  }
+  const { c, cle } = REPERES.get(p);
+  const d = M[q][0], f = Math.min(M[q + 1]?.[0] ?? au.duration, d + 2.5), i = M[q][1] - p.i, T = c[c.length - 1];
+  if (i < 0 || i >= c.length - 1) return 0;
+  const a = (c[i] + (c[i + 1] - c[i]) * Math.min(1, (t - d) / Math.max(.1, f - d))) / T, k = cle.findIndex(x => x[0] >= a - 1e-9), [x1, y1] = cle[Math.max(1, k)], [x0, y0] = cle[Math.max(1, k) - 1];
+  return y0 + (y1 - y0) * (a - x0) / (x1 - x0);
+}
+au.ontimeupdate = suivre;
 
 /* ---------- Liste des récits, installation, état hors ligne ---------- */
 function menu(open) {
@@ -389,7 +446,7 @@ async function fetchText() {
 }
 const cx = $('cv').getContext('2d');
 let last = 0;
-(function loop(now) { if (now - last > 80) { last = now; drawVerse(cx, st.n, still.matches ? 2 : Math.max(0, now - t0) / 1000 + 1); } requestAnimationFrame(loop); })(performance.now());
+(function loop(now) { suivre(); if (now - last > 80) { last = now; drawVerse(cx, st.n, still.matches ? 2 : Math.max(0, now - t0) / 1000 + 1); } requestAnimationFrame(loop); })(performance.now());
 text ? render() : fetchText();
 const cale = recaler;
 new ResizeObserver(cale).observe($('zone')); document.fonts.ready.then(cale); document.fonts.addEventListener('loadingdone', cale);
