@@ -48,7 +48,7 @@ canvas{width:100%;height:100%;display:block;object-fit:cover;image-rendering:pix
 
 #texte{background:#f3f5fb;display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr);min-height:0}
 #titre{padding:4px 5px 9px 8px;background:linear-gradient(var(--barre) calc(100% - 5px),#c3cbe6 0);color:#fff;position:relative}
-#barre,#aller{display:flex;align-items:center;gap:6px;height:32px;font-size:18px;line-height:1;white-space:nowrap}
+#barre,#aller,#volume{display:flex;align-items:center;gap:6px;height:32px;font-size:18px;line-height:1;white-space:nowrap}
 #rec{flex:1;min-width:0;max-height:32px;overflow:hidden;white-space:normal;font-size:16px;line-height:15px}
 #titre button{height:32px;padding:0 7px;border-radius:5px;background:#fff;color:var(--barre);font-size:17px;flex:none}
 #titre #num{background:#25326e;color:#fff;font-size:18px;min-width:62px}
@@ -61,6 +61,9 @@ canvas{width:100%;height:100%;display:block;object-fit:cover;image-rendering:pix
 #aller input:focus{outline:3px solid #ffd23f}
 #aller.non input{border-color:var(--orange);background:#ffe1d3}
 #aller button{padding:0 16px!important;font-size:20px!important}
+#volume{gap:10px;padding-right:3px}
+#volume input{flex:1;min-width:0;height:32px;margin:0;accent-color:#ffd23f;touch-action:none}
+#volume output{width:38px;text-align:right}
 #titre i{position:absolute;left:0;bottom:0;height:5px;background:var(--orange)}
 #zone{position:relative;min-height:0}
 #read{height:100%;overflow-y:auto;scrollbar-width:none;padding:0 8px;display:flex;-webkit-overflow-scrolling:touch}
@@ -78,9 +81,10 @@ canvas{width:100%;height:100%;display:block;object-fit:cover;image-rendering:pix
 #suite b{width:0;height:0;border:8px solid transparent;border-top:11px solid var(--orange);border-bottom:0;animation:clignote 1s steps(1) infinite}
 @keyframes clignote{50%{opacity:0}}
 @media(prefers-reduced-motion:reduce){#suite b{animation:none}}
-nav{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:0 6px}
-nav button{height:50px;border-radius:9px;background:var(--touche);color:#fff;font-size:24px;display:grid;place-items:center;box-shadow:0 3px 0 var(--coque2)}
-nav button:nth-child(2),nav button:nth-child(3){border-radius:25px}
+nav{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px;padding:0 2px}
+nav button{height:50px;padding:0;border-radius:9px;background:var(--touche);color:#fff;font-size:24px;display:grid;place-items:center;box-shadow:0 3px 0 var(--coque2)}
+nav button:not(:first-child,:last-child){border-radius:25px;font-size:19px;line-height:16px}
+@media(max-width:359px){nav button:not(:first-child,:last-child){font-size:17px}}
 nav button.on{background:var(--orange)}
 nav .plein{fill:currentColor;stroke:none}
 nav button:active{transform:translateY(2px);box-shadow:none;background:var(--orange)}
@@ -111,6 +115,7 @@ svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:3;stroke-l
     <section id="texte" class="ecran">
       <div id="titre"><i></i>
         <div id="barre"><span id="rec"></span><button id="vit"></button><button id="changer">Changer verset</button><button id="num"></button></div>
+        <form id="volume" hidden><label for="vv">Volume</label><input id="vv" type="range" min="0" max="100" step="5"><output id="vo" for="vv"></output><button>OK</button></form>
         <form id="aller" hidden novalidate><label for="nv">Aller au verset</label><input id="nv" type="text" inputmode="numeric" pattern="[0-9]*" enterkeyhint="go" maxlength="3" autocomplete="off"><span id="sur">/110</span><button>OK</button></form>
       </div>
       <div id="zone"><div id="read" tabindex="0"><p id="ar" lang="ar" dir="rtl"></p></div><button id="suite" hidden>Suite<b></b></button></div>
@@ -118,7 +123,9 @@ svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:3;stroke-l
     </section>
     <nav>
       <button data-k="prev" aria-label="Précédent"><svg viewBox="0 0 24 24"><path d="M15 4l-8 8 8 8"/></svg></button>
+      <button data-k="auto" id="auto" aria-label="Enchaîner les versets automatiquement"></button>
       <button data-k="son" id="son" aria-label="Écouter la récitation"><svg class="plein" viewBox="0 0 24 24"><path d="M6 3l15 9-15 9z"/></svg></button>
+      <button data-k="volume" id="vol"></button>
       <button data-k="size">Taille</button>
       <button data-k="next" aria-label="Suivant"><svg viewBox="0 0 24 24"><path d="M9 4l8 8-8 8"/></svg></button>
     </nav>
@@ -132,7 +139,7 @@ const $ = id => document.getElementById(id), KEY = 'kahf-etat', TXT = 'kahf-text
 const load = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 const RECITS = [[1, 'Le Livre révélé'], [9, 'Les gens de la caverne'], [27, 'Le choix et la récompense', 'Choix et récompense'], [32, 'L’homme aux deux jardins', 'Les deux jardins'], [45, 'La vie d’ici-bas et le Jour', 'La vie d’ici-bas'], [60, 'Moussa et Al-Khidr'], [83, 'Dhul-Qarnayn'], [99, 'La fin et l’espoir']];
-const old = load(KEY) || {}, st = { n: old.n >= 1 && old.n <= 110 ? old.n : 1, taille: old.taille ?? 2, vitesse: [1, .75, .5, .25].includes(old.vitesse) ? old.vitesse : 1 };
+const old = load(KEY) || {}, st = { n: old.n >= 1 && old.n <= 110 ? old.n : 1, taille: old.taille ?? 2, vitesse: [1, .75, .5].includes(old.vitesse) ? old.vitesse : 1, volume: old.volume >= 0 && old.volume <= 100 ? old.volume : 15, auto: old.auto === true };
 let text = load(TXT), t0 = performance.now(), failed = false;
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 const rec = () => RECITS.findLastIndex(r => r[0] <= st.n);
@@ -302,13 +309,15 @@ function act(k) {
   if (k === 'next') return !text && failed ? fetchText() : feuilleter(1) || go(st.n + 1);
   if (k === 'prev') return feuilleter(-1) || go(st.n - 1);
   if (k === 'son') return lecture ? taire() : lire();
+  if (k === 'volume') return reglerVolume($('volume').hidden);
+  if (k === 'auto') { st.auto = !st.auto; auto(); save(KEY, st); }
   if (k === 'size') { st.taille = (st.taille + 1) % 3; recaler(); save(KEY, st); }
 }
 document.querySelectorAll('[data-k]').forEach(b => b.onclick = () => act(b.dataset.k));
 addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
-  if (e.key === 'Escape') { if (!$('aller').hidden) saisie(false); return menu(false); }
-  if (e.target === $('nv')) return;
+  if (e.key === 'Escape') { if (!$('aller').hidden) saisie(false); if (!$('volume').hidden) reglerVolume(false); return menu(false); }
+  if (e.target === $('nv') || e.target === $('vv')) return;
   if (!$('menu').hidden) return;
   if (e.key === 'ArrowRight') act('next'); if (e.key === 'ArrowLeft') act('prev');
 });
@@ -317,14 +326,39 @@ addEventListener('keydown', e => {
 const au = new Audio(), fichier = n => `audio/${String(n).padStart(3, '0')}.m4a`;
 let lecture = false; au.preload = 'auto';
 // Vitesse : la voix ralentit sans devenir grave. Le jaune et la traduction lisent la position du son, ils ralentissent donc avec lui.
-const VITESSES = [1, .75, .5, .25];
+const VITESSES = [1, .75, .5];
 function vitesse(v) {
   st.vitesse = v; au.preservesPitch = au.webkitPreservesPitch = true; au.defaultPlaybackRate = au.playbackRate = v;
   $('ar').style.setProperty('--g', .32 / Math.sqrt(v) + 's'); // glissement un peu plus lent aussi
   const b = $('vit'); b.textContent = 'Speed ' + v + 'x'; b.classList.toggle('lent', v < 1); b.setAttribute('aria-label', 'Vitesse de la récitation : ' + v + 'x, toucher pour changer');
 }
-$('vit').onclick = () => { vitesse(VITESSES[(VITESSES.indexOf(st.vitesse) + 1) % 4]); save(KEY, st); };
+$('vit').onclick = () => { vitesse(VITESSES[(VITESSES.indexOf(st.vitesse) + 1) % VITESSES.length]); save(KEY, st); };
 vitesse(st.vitesse);
+// Volume : l'iPhone ignore audio.volume, on y passe par Web Audio (créé au premier appui sur lecture)
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+let ctx = null, gain = null;
+function volume(v) {
+  st.volume = v;
+  if (gain) gain.gain.value = v / 100; else if (!IOS) au.volume = v / 100;
+  $('vv').value = v; $('vo').textContent = v + '%'; $('vol').innerHTML = 'Vol<br>' + v + '%'; $('vol').setAttribute('aria-label', 'Volume : ' + v + ' %');
+}
+function ampli() {
+  if (!IOS) return;
+  if (!ctx) try {
+    if (navigator.audioSession) navigator.audioSession.type = 'playback'; // audible même en mode silencieux
+    const c = new (window.AudioContext || webkitAudioContext)(), g = c.createGain(); g.gain.value = st.volume / 100;
+    c.createMediaElementSource(au).connect(g).connect(c.destination); ctx = c; gain = g;
+  } catch (e) { console.error('Réglage du volume indisponible', e); return; }
+  if (ctx.state !== 'running') ctx.resume().catch(() => {});
+}
+function reglerVolume(open) { $('volume').hidden = !open; $('barre').hidden = open; if (open) $('vv').focus({ focusVisible: false }); }
+$('vv').oninput = () => volume(+$('vv').value);
+$('vv').onchange = () => save(KEY, st);
+$('volume').onsubmit = e => { e.preventDefault(); reglerVolume(false); };
+volume(st.volume);
+// Auto : à la fin d'un verset, on passe au suivant et on le lit
+function auto() { const b = $('auto'); b.innerHTML = 'Auto<br>' + (st.auto ? 'ON' : 'OFF'); b.classList.toggle('on', st.auto); b.setAttribute('aria-pressed', st.auto); }
+auto();
 const debut = k => k ? MOTS[st.n - 1].find(x => x[1] === pages[k].i)[0] : 0;
 function bouton() {
   const b = $('son'); b.classList.toggle('on', lecture); $('ar').classList.toggle('lu', lecture); b.setAttribute('aria-label', lecture ? 'Mettre la récitation en pause' : 'Écouter la récitation');
@@ -332,6 +366,7 @@ function bouton() {
 }
 function lire() { // lit le verset affiché, à partir de la partie affichée
   if (!text) return;
+  ampli();
   const f = fichier(st.n);
   if (au.dataset.f !== f || au.error) { au.dataset.f = f; au.src = f; }
   if (au.ended && page === pages.length - 1) { if (page) tourner(0, false); caler(); } // verset terminé : on le reprend du début
@@ -345,7 +380,7 @@ function caler() { au.currentTime = debut(page); }
 function taire() { lecture = false; au.pause(); bouton(); }
 function finir() { taire(); $('cues').classList.remove('voix'); $('cues').classList.add('fini'); }
 function muet() { finir(); $('rec').textContent = 'Son indisponible'; }
-au.onended = finir; // on s'arrête à la fin du verset affiché
+au.onended = () => { finir(); if (st.auto && st.n < 110) { go(st.n + 1); lire(); } }; // sans Auto, on s'arrête à la fin du verset affiché
 au.onpause = () => { if (lecture && !au.ended && au.readyState > 2 && !au.seeking) taire(); }; // appel, casque débranché...
 // À chaque image : page, mot surligné et traduction suivent la voix
 function suivre() {
@@ -417,7 +452,6 @@ $('aller').onsubmit = e => {
 };
 let prompt = null;
 const installed = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); prompt = e; });
 addEventListener('appinstalled', () => { prompt = null; menu(false); });
 // Télécharge la récitation en arrière-plan pour l'écouter sans réseau (le service worker garde chaque fichier)
@@ -443,7 +477,7 @@ function addInstall() {
     $('menu').append(b);
   } else {
     const how = document.createElement('p'); how.className = 'info';
-    how.textContent = isIOS ? 'Pour installer : touche Partager, puis « Sur l’écran d’accueil ».' : 'Pour installer : ouvre le menu du navigateur, puis « Installer » ou « Ajouter à l’écran d’accueil ».';
+    how.textContent = IOS ? 'Pour installer : touche Partager, puis « Sur l’écran d’accueil ».' : 'Pour installer : ouvre le menu du navigateur, puis « Installer » ou « Ajouter à l’écran d’accueil ».';
     $('menu').append(how);
   }
 }
