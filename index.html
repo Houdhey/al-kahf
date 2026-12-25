@@ -5,116 +5,194 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#2747a8">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Al-Kahf">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-180.png">
-<title>Al-Kahf, double écran</title>
-<link rel="stylesheet" crossorigin href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Atkinson+Hyperlegible&family=VT323&display=swap">
+<title>Al-Kahf</title>
+<link rel="stylesheet" crossorigin href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Andika&family=VT323&display=swap">
 <style>
-:root{--sa:calc(env(safe-area-inset-top,0px) + env(safe-area-inset-bottom,0px));--w:max(230px,min(calc((100dvh - 118px - var(--sa))/1.5),calc(100vw - 350px)));--shell:#2747a8;--shell2:#1b337f;--ink:#1d2140;--px:"VT323",monospace}
+/* --kh : police des phrases sur l'image. L'originale de Kingdom Hearts HD 1.5 est TB Cinema Maru Gothic (Morisawa, payante) ; Andika est la plus proche en libre. */
+:root{--coque:#2747a8;--coque2:#1b337f;--clair:#4668cc;--noir:#0c1024;--touche:#11152b;--encre:#1d2140;--barre:#38488f;--orange:#e8652b;--px:"VT323",monospace;--kh:"Andika",system-ui,sans-serif}
 *{box-sizing:border-box;margin:0}
-body{min-height:100dvh;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px);overscroll-behavior:none;display:grid;place-items:center;background:#aebbd6;font-family:var(--px);color:var(--ink);overflow-x:hidden}
-.half{background:var(--shell);padding:16px 0;display:grid;grid-template-columns:150px var(--w) 150px;justify-content:center;align-items:center}
-.top{border-radius:22px 22px 4px 4px;border-bottom:3px solid var(--shell2)}
-.bot{border-radius:4px 4px 22px 22px;border-top:3px solid #4668cc}
-.hinge{height:18px;margin:0 60px;background:var(--shell2);display:flex;justify-content:center;align-items:center;gap:8px}
-.hinge i{width:6px;height:6px;background:#7df09a}
-.screen{width:var(--w);aspect-ratio:4/3;border:5px solid #0c1024;border-radius:5px;position:relative;overflow:hidden;background:#0c1024}
-.top .screen{grid-column:2}
-canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
-#cap{position:absolute;left:0;right:0;bottom:0;padding:5px 10px;background:#0c1024d9;color:#fff;font-size:21px;line-height:1.1;text-align:center}
-.speaker{display:grid;grid-template-columns:repeat(4,6px);gap:8px;justify-self:center}
-.speaker i{width:6px;height:6px;border-radius:50%;background:var(--shell2)}
-#touch{background:#f3f5fb;display:flex;flex-direction:column}
-#bar{background:#38488f;color:#fff;padding:3px 10px;font-size:20px;line-height:1.1;display:flex;justify-content:space-between;gap:8px;white-space:nowrap}
-#bar span:first-child{overflow:hidden;text-overflow:ellipsis}
-#prog{height:5px;background:#c3cbe6}#prog i{display:block;height:100%;background:#e8652b}
-#read{flex:1;overflow-y:auto;padding:8px 14px 14px;min-height:0}
-#ar{font-family:"Amiri Quran",serif;font-size:calc(26px*var(--z,1));line-height:2.15;text-align:center}
-#ar .b{display:block;font-size:.8em;color:#38488f}
-#tl,#fr{font-family:"Atkinson Hyperlegible",sans-serif;font-size:calc(16px*var(--z,1));line-height:1.45;margin-top:8px}
-#tl{color:#5a628a;font-style:italic}
-#menu{position:absolute;inset:0;background:#f3f5fb;overflow-y:auto;padding:8px}
-#menu button{display:flex;justify-content:space-between;gap:10px;width:100%;font:21px/1 var(--px);text-align:left;padding:9px 10px;margin-bottom:4px;border:2px solid #38488f;background:#fff;color:var(--ink);cursor:pointer}
-#menu button.on,#menu button:hover{background:#38488f;color:#fff}
-#menu .info{font:17px/1.25 var(--px);padding:6px 4px}
-#menu button.inst{background:#ffd23f;border-color:#8a6a00}#menu button.inst:hover{color:var(--ink)}
+html,body{height:100%;background:#aebbd6;overscroll-behavior:none}
+body{color:var(--encre);font-family:var(--px);overflow:hidden}
+button{font-family:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
+button:focus-visible,[tabindex]:focus-visible{outline:3px solid #ffd23f;outline-offset:-3px}
+/* La console : tout l'écran, avec un cadre le plus fin possible */
+#app{height:100dvh;width:min(100%,76dvh);margin:auto;display:grid;grid-template:auto 14px minmax(0,1fr)/minmax(0,1fr)}
+.haut{background:var(--coque);padding:calc(env(safe-area-inset-top,0px) + 7px) 6px 7px;border-radius:0 0 4px 4px;border-bottom:2px solid var(--coque2)}
+.bas{background:var(--coque);padding:6px 6px calc(env(safe-area-inset-bottom,0px) + 8px);border-radius:4px 4px 0 0;border-top:2px solid var(--clair);display:grid;grid-template:minmax(0,1fr) auto/minmax(0,1fr);gap:8px;min-height:0}
+.charniere{margin:0 12%;background:var(--coque2);display:flex;justify-content:space-between;align-items:center;padding:0 14px}
+.charniere b{width:7px;height:7px;background:#7df09a}
+.charniere i{width:38px;height:4px;background:radial-gradient(circle,#0f1f55 1.8px,transparent 2px) 0 0/8px 4px}
+.ecran{border:3px solid var(--noir);border-radius:5px;overflow:hidden;position:relative}
+
+#image{width:100%;aspect-ratio:4/3;max-height:44dvh;background:var(--noir);container-type:inline-size;cursor:pointer}
+canvas{width:100%;height:100%;display:block;object-fit:cover;image-rendering:pixelated}
+#image::after{content:"";position:absolute;inset:0;background:linear-gradient(#070a1cd9,#070a1c99 45%,#070a1c00 78%);pointer-events:none}
+#cues,#tout{position:absolute;inset:0;z-index:1;color:#fff;font-family:var(--kh);text-shadow:0 0 6px #070a1c,0 1px 2px #070a1c}
+/* Une phrase : dévoilée en fondu de gauche à droite, puis effacée d'un bloc */
+.cue{position:absolute;white-space:nowrap;font-size:4.7cqw;line-height:1.5;letter-spacing:.08em;transition:opacity .6s;
+ -webkit-mask:linear-gradient(90deg,#000 40%,transparent 60%) 100% 0/250% 100% no-repeat;mask:linear-gradient(90deg,#000 40%,transparent 60%) 100% 0/250% 100% no-repeat;
+ animation:devoile var(--d) linear forwards}
+.cue.out{opacity:0}
+@keyframes devoile{to{-webkit-mask-position:0 0;mask-position:0 0}}
+#tout{background:#070a1ccc;padding:8px 14px;overflow-y:auto;display:flex;line-height:1.4}
+#tout p{margin:auto;text-align:center}
+
+#texte{background:#f3f5fb;display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr);min-height:0}
+#titre{display:flex;justify-content:space-between;gap:12px;width:100%;padding:3px 10px 8px;font-size:20px;line-height:1.1;background:linear-gradient(var(--barre) calc(100% - 5px),#c3cbe6 0);color:#fff;text-align:left;position:relative}
+#titre i{position:absolute;left:0;bottom:0;height:5px;background:var(--orange)}
+#zone{position:relative;min-height:0}
+#read{height:100%;overflow-y:auto;scrollbar-width:none;padding:0 8px;display:flex;-webkit-overflow-scrolling:touch}
+#ar{margin:auto;width:100%;padding:2px 0 4px;font-family:"Amiri Quran",serif;line-height:2.05;text-align:center}
+#ar .b{display:block;font-size:.72em;color:var(--barre)}
+#suite{position:absolute;left:0;right:0;bottom:0;height:56px;background:linear-gradient(#f3f5fb00,#f3f5fb 80%);display:grid;place-items:end center;pointer-events:none;color:var(--orange)}
+nav{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;padding:0 6px}
+nav button{height:50px;border-radius:9px;background:var(--touche);color:#fff;font-size:24px;display:grid;place-items:center;box-shadow:0 3px 0 var(--coque2)}
+nav button:nth-child(2){border-radius:25px}
+nav button:active{transform:translateY(2px);box-shadow:none;background:var(--orange)}
+svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:square;stroke-linejoin:miter}
+
+#menu{position:absolute;inset:0;z-index:5;background:#f3f5fb;overflow-y:auto;padding:8px}
+#menu button{display:flex;justify-content:space-between;gap:10px;width:100%;font-size:21px;line-height:1;text-align:left;padding:11px 10px;margin-bottom:4px;border:2px solid var(--barre);background:#fff}
+#menu button.on{background:var(--barre);color:#fff}
+#menu .info{font-size:18px;line-height:1.2;padding:6px 4px}
+#menu button.inst{background:#ffd23f;border-color:#8a6a00}
 [hidden]{display:none!important}
-.pad{justify-self:center;display:grid;gap:18px;justify-items:center}
-.dp{display:grid;grid-template:repeat(3,36px)/repeat(3,36px)}
-.dp button,.dp b{background:#11152b;color:#aab4da;border:0;font:14px var(--px)}
-.dp button:nth-of-type(1){grid-area:1/2;border-radius:6px 6px 0 0}.dp button:nth-of-type(2){grid-area:2/1;border-radius:6px 0 0 6px}.dp b{grid-area:2/2}.dp button:nth-of-type(3){grid-area:2/3;border-radius:0 6px 6px 0}.dp button:nth-of-type(4){grid-area:3/2;border-radius:0 0 6px 6px}
-.ab{display:grid;grid-template:repeat(3,38px)/repeat(3,38px)}
-.ab button{border-radius:50%;border:0;background:#11152b;color:#fff;font:24px var(--px);margin:1px}
-.ab button:nth-child(1){grid-area:1/2}.ab button:nth-child(2){grid-area:2/1}.ab button:nth-child(3){grid-area:2/3}.ab button:nth-child(4){grid-area:3/2}
-.sm{display:flex;gap:8px}.sm button{background:#11152b;color:#fff;border:0;border-radius:12px;font:18px/1 var(--px);padding:6px 11px}
-.con button{cursor:pointer;touch-action:manipulation}.pad button:active{transform:translateY(2px);background:#e8652b}
-button:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
-@media(max-width:700px){
- :root{--w:max(230px,min(calc(100vw - 24px),calc((100dvh - 258px - var(--sa))/1.5)))}
- .con{width:100%}.half{padding:10px 0;grid-template-columns:1fr 1fr;justify-items:center;row-gap:14px}
- .screen,.top .screen{grid-column:1/3;grid-row:1}.speaker{display:none}.pad{gap:10px}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media(min-width:700px) and (min-height:521px){#app{padding:12px 0}.haut{border-radius:20px 20px 4px 4px}.bas{border-radius:4px 4px 20px 20px}}
+@media(orientation:landscape) and (max-height:520px){
+ #app{width:100%;grid-template:minmax(0,1fr)/minmax(0,1.1fr) 12px minmax(0,1fr)}
+ .haut{padding:6px 6px 6px calc(env(safe-area-inset-left,0px) + 6px);border:0}.bas{padding-right:calc(env(safe-area-inset-right,0px) + 6px);border:0}
+ #image{height:100%;max-height:none;aspect-ratio:auto}
+ .charniere{margin:12% 0;padding:14px 0;flex-direction:column}.charniere i{display:none}.charniere{justify-content:center}
+ nav button{height:42px}
 }
 </style>
 </head>
 <body>
-<main class="con">
-  <section class="half top">
-    <div class="speaker" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-    <div class="screen"><canvas id="cv" width="256" height="192" role="img"></canvas><div id="cap"></div></div>
-    <div class="speaker" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-  </section>
-  <div class="hinge" aria-hidden="true"><i></i></div>
-  <section class="half bot">
-    <div class="pad">
-      <div class="dp"><button data-k="up" aria-label="Défiler vers le haut">▲</button><button data-k="prev" aria-label="Verset précédent">◀</button><b></b><button data-k="next" aria-label="Verset suivant">▶</button><button data-k="down" aria-label="Défiler vers le bas">▼</button></div>
-      <div class="sm"><button data-k="L" aria-label="Récit précédent">L</button><button data-k="size" aria-label="Taille du texte">Taille</button></div>
-    </div>
-    <div class="screen" id="touch">
-      <div id="bar"><span id="rec"></span><span id="num"></span></div><div id="prog"><i></i></div>
-      <div id="read" tabindex="0"><p id="ar" lang="ar" dir="rtl"></p><p id="tl"></p><p id="fr"></p></div>
+<main id="app">
+  <div class="haut"><section id="image" class="ecran"><canvas id="cv" width="256" height="192" role="img"></canvas><p id="fr" class="vh"></p><div id="cues" aria-hidden="true"></div><div id="tout" hidden><p></p></div></section></div>
+  <div class="charniere" aria-hidden="true"><i></i><b></b><i></i></div>
+  <div class="bas">
+    <section id="texte" class="ecran">
+      <button id="titre" aria-label="Choisir un récit"><i></i><span id="rec"></span><span id="num"></span></button>
+      <div id="zone"><div id="read" tabindex="0"><p id="ar" lang="ar" dir="rtl"></p></div><div id="suite" aria-hidden="true" hidden><svg viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></svg></div></div>
       <div id="menu" hidden></div>
-    </div>
-    <div class="pad">
-      <div class="ab"><button data-k="fr" title="Traduction" aria-label="X : traduction">X</button><button data-k="tl" title="Translittération" aria-label="Y : translittération">Y</button><button data-k="next" title="Suivant" aria-label="A : verset suivant">A</button><button data-k="prev" title="Précédent" aria-label="B : verset précédent">B</button></div>
-      <div class="sm"><button data-k="menu">Menu</button><button data-k="R" aria-label="Récit suivant">R</button></div>
-    </div>
-  </section>
+    </section>
+    <nav>
+      <button data-k="prev" aria-label="Verset précédent"><svg viewBox="0 0 24 24"><path d="M15 4l-8 8 8 8"/></svg></button>
+      <button data-k="size">Taille</button>
+      <button data-k="next" aria-label="Verset suivant"><svg viewBox="0 0 24 24"><path d="M9 4l8 8-8 8"/></svg></button>
+    </nav>
+  </div>
 </main>
 <script src="scenes.js"></script>
 <script>
-const $ = id => document.getElementById(id), KEY = 'kahf-etat', TXT = 'kahf-texte-v1';
+const $ = id => document.getElementById(id), KEY = 'kahf-etat', TXT = 'kahf-texte-v2';
 const load = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 const RECITS = [[1, 'Le Livre révélé'], [9, 'Les gens de la caverne'], [27, 'Le choix et la récompense'], [32, 'L’homme aux deux jardins'], [45, 'La vie d’ici-bas et le Jour'], [60, 'Moussa et Al-Khidr'], [83, 'Dhul-Qarnayn'], [99, 'La fin et l’espoir']];
-const st = Object.assign({ n: 1, fr: true, tl: false, z: 0 }, load(KEY));
+const old = load(KEY) || {}, st = { n: old.n >= 1 && old.n <= 110 ? old.n : 1, taille: old.taille ?? 2 };
 let text = load(TXT), t0 = performance.now(), failed = false;
+const still = matchMedia('(prefers-reduced-motion: reduce)');
 const rec = () => RECITS.findLastIndex(r => r[0] <= st.n);
 
-function render() {
-  $('cap').textContent = MAP[st.n - 1].cap; $('cv').setAttribute('aria-label', MAP[st.n - 1].cap);
-  $('rec').textContent = RECITS[rec()][1]; $('num').textContent = st.n + ' / 110';
-  $('prog').firstChild.style.width = st.n / 1.1 + '%';
-  document.documentElement.style.setProperty('--z', [1, 1.25, 1.5][st.z]);
-  $('ar').textContent = $('tl').textContent = $('fr').textContent = '';
-  if (text) {
-    const v = text[st.n - 1]; let ar = v[0];
-    // La source place la basmala devant le verset 1 : on l'affiche sur sa propre ligne, sans rien modifier.
-    if (st.n === 1) { const w = ar.split(' '); const b = document.createElement('span'); b.className = 'b'; b.textContent = w.slice(0, 4).join(' '); $('ar').append(b); ar = w.slice(4).join(' '); }
-    $('ar').append(ar); $('fr').textContent = v[1]; $('tl').textContent = v[2];
-  } else $('fr').textContent = failed ? 'Texte indisponible. Vérifie ta connexion, puis appuie sur A pour réessayer.' : 'Chargement du texte...';
-  $('fr').hidden = !!text && !st.fr; $('tl').hidden = !st.tl;
-  save(KEY, st);
+/* ---------- Texte arabe : le plus grand possible sans défiler ---------- */
+const MIN = 22, MAX = 46;
+function fit() {
+  const box = $('read'), p = $('ar'), ok = s => { p.style.fontSize = s + 'px'; return box.scrollHeight <= box.clientHeight; };
+  let lo = MIN, hi = MAX;
+  if (ok(hi)) lo = hi; else while (hi - lo > .5) { const m = (lo + hi) / 2; ok(m) ? lo = m : hi = m; }
+  p.style.fontSize = Math.max(Math.min(MIN, lo), lo * [.64, .82, 1][st.taille]) + 'px';
+  suite();
 }
-function go(n) { n = Math.max(1, Math.min(110, n)); if (n !== st.n) { st.n = n; t0 = performance.now(); $('read').scrollTop = 0; } render(); }
+function suite() { const b = $('read'); $('suite').hidden = b.scrollHeight - b.clientHeight - b.scrollTop < 12; }
+$('read').addEventListener('scroll', suite, { passive: true });
+
+/* ---------- Traduction animée sur l'image ---------- */
+const LONG = 26;
+function phrases(s) {
+  const out = [];
+  for (const part of s.trim().split(/(?<=[,;:.!?»)])\s+(?![»:;!?])/)) {
+    const last = out[out.length - 1];
+    if (last && last.length + part.length < LONG && !/[.!?]$/.test(last)) { out[out.length - 1] = last + ' ' + part; continue; }
+    // Phrase trop longue : lignes équilibrées, sans couper un mot
+    const k = Math.ceil(part.length / LONG), cible = Math.min(LONG, part.length / k + 4); let l = '';
+    for (const w of part.split(/\s+/)) { if (l && (l + ' ' + w).length > cible) { out.push(l); l = w; } else l = l ? l + ' ' + w : w; }
+    if (l) out.push(l);
+  }
+  return out;
+}
+// Paires en escalier, une fois à gauche, une fois à droite
+const POS = [{ left: '6%', top: '13%' }, { left: '15%', top: '29%' }, { right: '15%', top: '13%' }, { right: '6%', top: '29%' }];
+let timers = [];
+const later = (f, ms) => timers.push(setTimeout(f, ms));
+function jouer() {
+  timers.forEach(clearTimeout); timers = []; $('cues').replaceChildren();
+  if (!text || !$('tout').hidden || document.hidden || !$('menu').hidden) return;
+  const L = phrases(text[st.n - 1][1]); let t = 500;
+  L.forEach((s, i) => {
+    const d = 350 + s.length * 28, prev = i ? L[i - 1] : null;
+    later(() => {
+      const e = document.createElement('span'); e.className = 'cue'; e.textContent = s; e.style.setProperty('--d', d + 'ms');
+      Object.assign(e.style, POS[i % 4]); $('cues').append(e);
+      const fin = L[i + 1] ? 900 + s.length * 45 + 650 : 1600 + s.length * 50;
+      later(() => e.classList.add('out'), fin); later(() => e.remove(), fin + 650);
+    }, t);
+    t += 900 + s.length * 45;
+  });
+  later(jouer, t + 2600);
+}
+function toutLire(v) {
+  $('tout').hidden = !v;
+  if (v && text) { const b = $('tout'), p = b.firstChild; p.textContent = text[st.n - 1][1]; let s = 24; do p.style.fontSize = s + 'px'; while (b.scrollHeight > b.clientHeight && --s >= 14); b.scrollTop = 0; }
+  jouer();
+}
+$('image').onclick = () => toutLire($('tout').hidden);
+document.addEventListener('visibilitychange', jouer);
+
+/* ---------- Affichage ---------- */
+function render() {
+  $('cv').setAttribute('aria-label', MAP[st.n - 1].cap);
+  $('rec').textContent = RECITS[rec()][1]; $('num').textContent = st.n + ' / 110';
+  $('titre').firstChild.style.width = st.n / 1.1 + '%';
+  $('ar').textContent = $('fr').textContent = ''; $('ar').lang = text ? 'ar' : 'fr'; $('ar').dir = text ? 'rtl' : 'ltr';
+  if (text) {
+    let [ar, fr] = text[st.n - 1];
+    // La source place la basmala devant le verset 1 : on l'affiche sur sa propre ligne, sans rien modifier.
+    if (st.n === 1) { const w = ar.split(' '), b = document.createElement('span'); b.className = 'b'; b.textContent = w.slice(0, 4).join(' '); $('ar').append(b); ar = w.slice(4).join(' '); }
+    $('ar').append(ar); $('fr').textContent = fr;
+  } else $('ar').textContent = failed ? 'Texte indisponible. Vérifie ta connexion, puis appuie sur la flèche droite.' : 'Chargement du texte...';
+  $('read').scrollTop = 0; fit(); toutLire(still.matches || !$('tout').hidden); save(KEY, st);
+}
+function go(n) { n = n > 110 ? 1 : Math.max(1, n); if (n !== st.n) { st.n = n; t0 = performance.now(); } render(); }
+function act(k) {
+  if (!$('menu').hidden) menu(false);
+  if (k === 'next') return !text && failed ? fetchText() : go(st.n + 1);
+  if (k === 'prev') return go(st.n - 1);
+  if (k === 'size') { st.taille = (st.taille + 1) % 3; fit(); save(KEY, st); }
+}
+document.querySelectorAll('[data-k]').forEach(b => b.onclick = () => act(b.dataset.k));
+addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === 'Escape') return menu(false);
+  if (!$('menu').hidden) return;
+  if (e.key === 'ArrowRight') act('next'); if (e.key === 'ArrowLeft') act('prev');
+});
+
+/* ---------- Liste des récits, installation, état hors ligne ---------- */
 function menu(open) {
-  $('menu').hidden = !open; if (!open) return;
+  $('menu').hidden = !open; jouer(); if (!open) return;
   $('menu').replaceChildren(...RECITS.map((r, i) => { const b = document.createElement('button'), e = (RECITS[i + 1] || [111])[0] - 1; b.innerHTML = `<span>${r[1]}</span><span>${r[0]}-${e}</span>`; b.className = i === rec() ? 'on' : ''; b.onclick = () => { menu(false); go(r[0]); }; return b; }));
   addInstall();
-  $('menu').querySelector('.on').focus();
+  const f = document.createElement('button'); f.textContent = 'Revenir au verset ' + st.n; f.onclick = () => menu(false); $('menu').append(f);
+  $('menu').querySelector('.on').focus({ focusVisible: false });
 }
-// Installation et état hors ligne, en bas du menu
+$('titre').onclick = () => menu(true);
 let prompt = null;
 const installed = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -136,43 +214,27 @@ function addInstall() {
     $('menu').append(b);
   } else {
     const how = document.createElement('p'); how.className = 'info';
-    how.textContent = isIOS ? 'Pour installer : dans Safari, touche Partager, puis « Sur l’écran d’accueil ».' : 'Pour installer : ouvre le menu du navigateur, puis « Installer » ou « Ajouter à l’écran d’accueil ».';
+    how.textContent = isIOS ? 'Pour installer : touche Partager, puis « Sur l’écran d’accueil ».' : 'Pour installer : ouvre le menu du navigateur, puis « Installer » ou « Ajouter à l’écran d’accueil ».';
     $('menu').append(how);
   }
 }
-function act(k) {
-  if (k === 'menu') return menu($('menu').hidden);
-  const box = $('menu').hidden ? $('read') : $('menu');
-  if (k === 'up' || k === 'down') return box.scrollBy({ top: k === 'up' ? -70 : 70 });
-  menu(false);
-  if (k === 'next') { if (!text && failed) return fetchText(); go(st.n + 1); }
-  if (k === 'prev') go(st.n - 1);
-  if (k === 'L') go(RECITS[Math.max(0, rec() - (st.n === RECITS[rec()][0] ? 1 : 0))][0]);
-  if (k === 'R') go((RECITS[rec() + 1] || [110])[0]);
-  if (k === 'fr' || k === 'tl') { st[k] = !st[k]; render(); }
-  if (k === 'size') { st.z = (st.z + 1) % 3; render(); }
-}
-document.querySelectorAll('[data-k]').forEach(b => b.onclick = () => act(b.dataset.k));
-addEventListener('keydown', e => {
-  if (e.ctrlKey || e.metaKey || e.altKey) return;
-  const k = { ArrowRight: 'next', ArrowLeft: 'prev', ArrowUp: 'up', ArrowDown: 'down', a: 'next', b: 'prev', x: 'fr', y: 'tl', l: 'L', r: 'R', m: 'menu' }[e.key.length === 1 ? e.key.toLowerCase() : e.key];
-  if (e.key === 'Escape') menu(false); else if (k) { e.preventDefault(); act(k); }
-});
+
 async function fetchText() {
   failed = false; render();
   try {
-    const r = await fetch('https://api.alquran.cloud/v1/surah/18/editions/quran-uthmani,fr.hamidullah,en.transliteration');
+    const r = await fetch('https://api.alquran.cloud/v1/surah/18/editions/quran-uthmani,fr.hamidullah');
     const d = (await r.json()).data;
-    if (d.length !== 3 || d.some(e => e.ayahs.length !== 110)) throw 0;
-    text = d[0].ayahs.map((a, i) => [a.text.replace(/^\uFEFF/, '').trim(), d[1].ayahs[i].text, d[2].ayahs[i].text]);
-    save(TXT, text);
+    if (d.length !== 2 || d.some(e => e.ayahs.length !== 110)) throw 0;
+    text = d[0].ayahs.map((a, i) => [a.text.replace(/^\uFEFF/, '').trim(), d[1].ayahs[i].text]);
+    save(TXT, text); try { localStorage.removeItem('kahf-texte-v1'); } catch {}
   } catch { failed = true; }
   render();
 }
-const cx = $('cv').getContext('2d'), still = matchMedia('(prefers-reduced-motion: reduce)');
+const cx = $('cv').getContext('2d');
 let last = 0;
 (function loop(now) { if (now - last > 80) { last = now; drawVerse(cx, st.n, still.matches ? 2 : Math.max(0, now - t0) / 1000 + 1); } requestAnimationFrame(loop); })(performance.now());
 text ? render() : fetchText();
+new ResizeObserver(fit).observe($('zone')); document.fonts.ready.then(fit); document.fonts.addEventListener('loadingdone', fit);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(e => console.error('Mode hors ligne indisponible', e));
 navigator.storage?.persist?.();
 </script>
