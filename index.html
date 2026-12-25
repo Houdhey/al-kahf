@@ -505,7 +505,7 @@ async function fetchText() {
 }
 const cx = $('cv').getContext('2d');
 let last = 0;
-(function loop(now) { suivre(); if (now - last > 45) { last = now; drawVerse(cx, st.n, still.matches ? 2 : now / 1000, rangVu(), pages[page]?.r ?? 0, still.matches); } requestAnimationFrame(loop); })(performance.now());
+(function loop(now) { suivre(); if (now - last > 45) { last = now; drawVerse(cx, st.n, still.matches ? 2 : now / 1000, rangVu(), still.matches); } requestAnimationFrame(loop); })(performance.now());
 text ? render() : fetchText();
 const cale = recaler;
 new ResizeObserver(cale).observe($('zone')); document.fonts.ready.then(cale); document.fonts.addEventListener('loadingdone', cale);
