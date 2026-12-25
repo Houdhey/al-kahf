@@ -1,6 +1,8 @@
 // Hors ligne : tout est servi depuis le cache, puis rafraîchi en arrière-plan quand il y a du réseau.
-const CACHE = 'kahf-v5';
-const SHELL = ['./', 'index.html', 'scenes.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-180.png'];
+const CACHE = 'kahf-v6';
+// La récitation a son propre cache : elle n'est pas retéléchargée à chaque version. À changer seulement si les fichiers changent.
+const SONS = 'kahf-audio-1';
+const SHELL = ['./', 'index.html', 'scenes.js', 'recitation.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-180.png'];
 const TEXTE = 'https://api.alquran.cloud/v1/surah/18/editions/quran-uthmani,fr.hamidullah';
 const POLICES = 'https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Andika&family=VT323&display=swap';
 
@@ -22,13 +24,25 @@ self.addEventListener('install', e => e.waitUntil((async () => {
   await self.skipWaiting();
 })()));
 self.addEventListener('activate', e => e.waitUntil((async () => {
-  for (const k of await caches.keys()) if (k.startsWith('kahf-') && k !== CACHE) await caches.delete(k);
+  for (const k of await caches.keys()) if (k.startsWith('kahf-') && k !== CACHE && k !== SONS) await caches.delete(k);
   await self.clients.claim();
 })()));
+// Les lecteurs (Safari surtout) demandent le son par morceaux : on garde le fichier entier et on répond le morceau.
+async function son(q, u) {
+  const c = await caches.open(SONS), cle = u.pathname;
+  let r = await c.match(cle);
+  if (!r) { r = await fetch(cle); if (r.status !== 200) return r; await c.put(cle, r.clone()); }
+  const m = /^bytes=(\d*)-(\d*)$/.exec(q.headers.get('range') || '');
+  if (!m || (!m[1] && !m[2])) return r;
+  const b = await r.blob(), a = m[1] ? +m[1] : Math.max(0, b.size - m[2]), z = m[1] && m[2] ? Math.min(+m[2], b.size - 1) : b.size - 1;
+  if (a > z) return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${b.size}` } });
+  return new Response(b.slice(a, z + 1), { status: 206, headers: { 'Content-Type': 'audio/mp4', 'Accept-Ranges': 'bytes', 'Content-Length': z - a + 1, 'Content-Range': `bytes ${a}-${z}/${b.size}` } });
+}
 self.addEventListener('fetch', e => {
   const q = e.request, u = new URL(q.url), local = u.origin === location.origin;
   if (q.method !== 'GET') return;
   if (!local && !['api.alquran.cloud', 'fonts.googleapis.com', 'fonts.gstatic.com'].includes(u.hostname)) return;
+  if (local && u.pathname.endsWith('.m4a')) { e.respondWith(son(q, u)); return; }
   const reseau = async () => {
     const r = await fetch(q, local ? { cache: 'no-cache' } : undefined);
     if (r.ok) await (await caches.open(CACHE)).put(q, r.clone());

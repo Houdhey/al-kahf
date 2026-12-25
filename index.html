@@ -35,14 +35,12 @@ canvas{width:100%;height:100%;display:block;object-fit:cover;image-rendering:pix
 #image.nu::after,#image.nu #cues{opacity:0}
 /* Traduction : les phrases s'ajoutent l'une après l'autre et restent affichées */
 #cues{position:absolute;inset:0;z-index:1;padding:5cqw 4cqw 3cqw;overflow-y:auto;scrollbar-width:none;color:#fff;font-family:var(--kh);line-height:1.42;letter-spacing:.05em;text-shadow:0 0 6px #070a1c,0 1px 2px #070a1c;transition:opacity .4s}
-#cues.dense{background:#070a1c80;padding:2.5cqw 3cqw;line-height:1.32;letter-spacing:.02em}
+#cues.plein{background:#070a1c80}
 .phrase{margin-bottom:.45em}
-.dense .phrase{margin-bottom:.22em}
 .phrase:nth-child(even){padding-left:6cqw}
-.dense .phrase:nth-child(even){padding-left:2.5cqw}
 .phrase i{font-style:normal;white-space:nowrap}
 .phrase span{opacity:0;animation:devoile .5s ease-out var(--t) forwards}
-.fini .phrase span{animation:none;opacity:1}
+.fini .phrase span,.phrase.deja span{animation:none;opacity:1}
 @keyframes devoile{to{opacity:1}}
 
 #texte{background:#f3f5fb;display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr);min-height:0}
@@ -62,10 +60,17 @@ canvas{width:100%;height:100%;display:block;object-fit:cover;image-rendering:pix
 #read{height:100%;overflow-y:auto;scrollbar-width:none;padding:0 8px;display:flex;-webkit-overflow-scrolling:touch}
 #ar{margin:auto;width:100%;padding:2px 0 4px .5em;font-family:"Amiri Quran",serif;line-height:2.05;text-align:center}
 #ar .b{display:block;font-size:.72em;color:var(--barre)}
-#suite{position:absolute;left:0;right:0;bottom:0;height:56px;background:linear-gradient(#f3f5fb00,#f3f5fb 80%);display:grid;place-items:end center;pointer-events:none;color:var(--orange)}
-nav{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;padding:0 6px}
+/* Verset en plusieurs parties : la taille ne change pas, on tourne la page */
+.multi #read{padding-bottom:30px}
+#suite{position:absolute;right:4px;bottom:0;height:32px;padding:0 8px;display:flex;align-items:center;gap:7px;font-size:18px;color:var(--barre)}
+#suite b{width:0;height:0;border:8px solid transparent;border-top:11px solid var(--orange);border-bottom:0;animation:clignote 1s steps(1) infinite}
+@keyframes clignote{50%{opacity:0}}
+@media(prefers-reduced-motion:reduce){#suite b{animation:none}}
+nav{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:0 6px}
 nav button{height:50px;border-radius:9px;background:var(--touche);color:#fff;font-size:24px;display:grid;place-items:center;box-shadow:0 3px 0 var(--coque2)}
-nav button:nth-child(2){border-radius:25px}
+nav button:nth-child(2),nav button:nth-child(3){border-radius:25px}
+nav button.on{background:var(--orange)}
+nav .plein{fill:currentColor;stroke:none}
 nav button:active{transform:translateY(2px);box-shadow:none;background:var(--orange)}
 svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:square;stroke-linejoin:miter}
 
@@ -96,17 +101,19 @@ svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:3;stroke-l
         <div id="barre"><span id="rec"></span><button id="changer">Changer verset</button><button id="num"></button></div>
         <form id="aller" hidden novalidate><label for="nv">Aller au verset</label><input id="nv" type="text" inputmode="numeric" pattern="[0-9]*" enterkeyhint="go" maxlength="3" autocomplete="off"><span id="sur">/110</span><button>OK</button></form>
       </div>
-      <div id="zone"><div id="read" tabindex="0"><p id="ar" lang="ar" dir="rtl"></p></div><div id="suite" aria-hidden="true" hidden><svg viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></svg></div></div>
+      <div id="zone"><div id="read" tabindex="0"><p id="ar" lang="ar" dir="rtl"></p></div><button id="suite" hidden>Suite<b></b></button></div>
       <div id="menu" hidden></div>
     </section>
     <nav>
-      <button data-k="prev" aria-label="Verset précédent"><svg viewBox="0 0 24 24"><path d="M15 4l-8 8 8 8"/></svg></button>
+      <button data-k="prev" aria-label="Précédent"><svg viewBox="0 0 24 24"><path d="M15 4l-8 8 8 8"/></svg></button>
+      <button data-k="son" id="son" aria-label="Écouter la récitation"><svg class="plein" viewBox="0 0 24 24"><path d="M6 3l15 9-15 9z"/></svg></button>
       <button data-k="size">Taille</button>
-      <button data-k="next" aria-label="Verset suivant"><svg viewBox="0 0 24 24"><path d="M9 4l8 8-8 8"/></svg></button>
+      <button data-k="next" aria-label="Suivant"><svg viewBox="0 0 24 24"><path d="M9 4l8 8-8 8"/></svg></button>
     </nav>
   </div>
 </main>
 <script src="scenes.js"></script>
+<script src="recitation.js"></script>
 <script>
 const $ = id => document.getElementById(id), KEY = 'kahf-etat', TXT = 'kahf-texte-v2';
 const load = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
@@ -117,22 +124,82 @@ let text = load(TXT), t0 = performance.now(), failed = false;
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 const rec = () => RECITS.findLastIndex(r => r[0] <= st.n);
 
-/* ---------- Texte arabe : le plus grand possible sans défiler ---------- */
-const MIN = 22, MAX = 46;
-function fit() {
-  const box = $('read'), p = $('ar'), ok = s => { p.style.fontSize = s + 'px'; return box.scrollHeight <= box.clientHeight; };
-  let lo = MIN, hi = MAX;
-  if (ok(hi)) lo = hi; else while (hi - lo > .5) { const m = (lo + hi) / 2; ok(m) ? lo = m : hi = m; }
-  p.style.fontSize = Math.max(Math.min(MIN, lo), lo * [.64, .82, 1][st.taille]) + 'px';
-  suite();
+/* ---------- Pages : taille fixe, un long verset se lit en plusieurs parties ---------- */
+let pages = [], page = 0, vue = 0; // pages : {i, j} mots arabes, {fr} phrases, {e} écran de traduction
+const SIGNE = /^[\u06D6-\u06ED]+$/, ARRET = /[\u06D6-\u06D8\u06DA\u06DB]$/;
+// Mots arabes ; un signe de pause isolé reste avec son mot
+const mots = n => text[n - 1][0].split(' ').reduce((o, m) => { if (o.length && (SIGNE.test(m) || SIGNE.test(o[o.length - 1]))) o[o.length - 1] += ' ' + m; else o.push(m); return o; }, []);
+function ecrire(m, i, j) {
+  const p = $('ar'); p.textContent = '';
+  // La source place la basmala devant le verset 1 : on l'affiche sur sa propre ligne, sans rien modifier.
+  if (st.n === 1 && i < 4) { const b = document.createElement('span'); b.className = 'b'; b.textContent = afficher(m.slice(i, Math.min(4, j)).join(' ')); p.append(b); i = 4; }
+  if (i < j) p.append(afficher(m.slice(i, j).join(' ')));
 }
-function suite() { const b = $('read'); $('suite').hidden = b.scrollHeight - b.clientHeight - b.scrollTop < 12; }
-$('read').addEventListener('scroll', suite, { passive: true });
+function decouper(m, N, fin) { // N parties équilibrées, coupées de préférence sur un signe de pause
+  const len = [0]; for (const x of m) len.push(len[len.length - 1] + x.length);
+  const L = m.length, moy = len[L] / N, C = Array.from({ length: N + 1 }, () => Array(L + 1).fill(Infinity)), P = C.map(a => a.slice()); C[0][0] = 0;
+  for (let k = 1; k <= N; k++) for (let i = 0; i < L; i++) if (C[k - 1][i] < Infinity) for (let j = i + 1; j <= fin[i]; j++) {
+    const c = C[k - 1][i] + ((len[j] - len[i]) / moy - 1) ** 2 + (j === L || ARRET.test(m[j - 1]) ? 0 : .3);
+    if (c < C[k][j]) { C[k][j] = c; P[k][j] = i; }
+  }
+  if (C[N][L] === Infinity) return null;
+  const o = []; for (let k = N, j = L; k; j = P[k--][j]) o.unshift({ i: P[k][j], j, a: len[j] / len[L] });
+  return o;
+}
+function traduire(s, o) { // répartit la traduction sur les mêmes parties, aux fins de phrase ou aux virgules
+  const l = s.trim().replace(/\s+/g, ' ').split(/(?<=[.;!?,:][»)\]]?) (?![»:;!?])/), pos = []; let t = 0;
+  for (const x of l) pos.push(t += x.length + 1);
+  let d = 0;
+  o.forEach((p, k) => {
+    let f = l.length;
+    if (k < o.length - 1) { f = d; for (let q = d; q <= l.length; q++) if (Math.abs((pos[q - 1] || 0) / t - p.a) < Math.abs((pos[f - 1] || 0) / t - p.a)) f = q; }
+    p.fr = l.slice(d, f).join(' '); d = f;
+  });
+}
+function paginer() {
+  const box = $('read'), z = $('zone'), c = $('cues'), im = $('image'), m = mots(st.n), L = m.length;
+  const tient = () => box.scrollHeight <= box.clientHeight;
+  z.classList.remove('multi');
+  $('ar').style.fontSize = Math.max(26, Math.min(46, (z.clientHeight - 38) / 6.15, z.clientWidth * .115)) * [.66, .82, 1][st.taille] + 'px';
+  c.style.fontSize = Math.min(im.clientWidth * .046, im.clientHeight * .062) + 'px';
+  let fin = Array(L).fill(L), N = 1; ecrire(m, 0, L);
+  if (!tient()) {
+    z.classList.add('multi'); N = 0;
+    for (let i = 0, j = 1; i < L; i++) { j = Math.max(j, i + 1); while (j < L && (ecrire(m, i, j + 1), tient())) j++; fin[i] = j; }
+    for (let i = 0; i < L; i = fin[i]) N++;
+  }
+  const montre = l => { c.replaceChildren(...l.flatMap(x => phrases(x)).map(x => { const e = document.createElement('p'); e.className = 'phrase'; e.textContent = x; return e; })); return c.scrollHeight <= c.clientHeight; };
+  let o;
+  for (let e = 0; e < 6; e++) { // une partie de plus si la traduction déborde de l'image
+    const q = decouper(m, N + e, fin); if (!q) break;
+    traduire(text[st.n - 1][1], q); o = q; if (q.every(p => montre([p.fr]))) break;
+  }
+  z.classList.toggle('multi', o.length > 1);
+  // La traduction s'accumule sur l'image tant qu'il reste de la place
+  let deb = 0; o.forEach((p, k) => { if (k > deb && !montre(o.slice(deb, k + 1).map(x => x.fr))) deb = k; p.e = deb; });
+  pages = o;
+}
+function tourner(k, anime) {
+  page = k; ecrire(mots(st.n), pages[k].i, pages[k].j); $('read').scrollTop = 0;
+  $('suite').hidden = k >= pages.length - 1;
+  jouer(anime && k >= vue); vue = Math.max(vue, k + 1);
+}
+function recaler() { // changement de taille ou d'écran : on garde la partie en cours
+  if (!text) return;
+  const avant = JSON.stringify(pages), i = pages[page]?.i ?? 0, html = [...$('cues').childNodes]; paginer();
+  if (JSON.stringify(pages) === avant) { ecrire(mots(st.n), pages[page].i, pages[page].j); $('cues').replaceChildren(...html); return; }
+  vue = 0; tourner(pages.findLastIndex(p => p.i <= i), false);
+}
+// Une partie de plus ou de moins ; faux s'il n'y en a plus dans ce verset
+function feuilleter(d) { if (!pages[page + d]) return false; tourner(page + d, true); if (lecture) caler(); return true; }
+$('suite').onclick = e => { e.stopPropagation(); feuilleter(1); };
+$('read').onclick = () => feuilleter(1);
 
 /* ---------- Traduction animée sur l'image ---------- */
 // Grandes phrases : on coupe aux fins de phrase, et aux virgules seulement si c'est vraiment long.
 const COURT = 40, LONG = 170;
 function phrases(s) {
+  if (!s) return [];
   const coupe = (x, re) => x.split(re), join = (l, max) => l.reduce((o, p) => {
     const d = o[o.length - 1];
     if (d && (d.length < COURT || p.length < COURT) && d.length + p.length < max) o[o.length - 1] = d + ' ' + p; else o.push(p);
@@ -143,28 +210,21 @@ function phrases(s) {
 }
 const PAR_LETTRE = 30, PAUSE = 650;
 let finA = 0;
-function ajuster() { // la plus grande taille qui montre toute la traduction
-  const b = $('cues'), w = $('image').clientWidth, tient = s => { b.style.fontSize = s + 'px'; return b.scrollHeight <= b.clientHeight; };
-  b.classList.remove('dense');
-  let s = w * .05;
-  if (tient(s)) { while (s > w * .043 && b.lastChild && b.lastChild.getBoundingClientRect().bottom > b.getBoundingClientRect().top + b.clientHeight * .72) tient(s -= .5); return; }
-  b.classList.add('dense');
-  while (!tient(s) && s > 12.5) s -= .25;
-}
-function jouer() {
-  const b = $('cues'); b.replaceChildren(); b.className = still.matches ? 'fini' : ''; $('image').classList.remove('nu'); b.scrollTop = 0;
-  if (!text) return;
+function jouer(anime) {
+  const b = $('cues'); b.replaceChildren(); b.className = still.matches || !anime ? 'fini' : ''; $('image').classList.remove('nu'); b.scrollTop = 0;
   let t = 400;
-  for (const p of phrases(text[st.n - 1][1])) {
-    const e = document.createElement('p'); e.className = 'phrase';
+  for (let k = pages[page].e; k <= page; k++) for (const p of phrases(pages[k].fr)) {
+    const e = document.createElement('p'); e.className = k < page ? 'phrase deja' : 'phrase';
     for (const mot of p.split(' ')) {
       const m = document.createElement('i'); if (e.firstChild) e.append(' ');
-      for (const c of mot) { const x = document.createElement('span'); x.textContent = c; x.style.setProperty('--t', t + 'ms'); m.append(x); t += PAR_LETTRE; }
-      e.append(m); t += PAR_LETTRE;
+      for (const c of mot) { const x = document.createElement('span'); x.textContent = c; x.style.setProperty('--t', t + 'ms'); m.append(x); if (k === page) t += PAR_LETTRE; }
+      e.append(m); if (k === page) t += PAR_LETTRE;
     }
-    t += PAUSE; b.append(e);
+    if (k === page) t += PAUSE;
+    b.append(e);
   }
-  finA = performance.now() + t; ajuster();
+  finA = performance.now() + t;
+  const z = b.lastChild; b.classList.toggle('plein', !!z && z.offsetTop + z.offsetHeight > b.clientHeight * .72);
 }
 // Toucher l'image : tout afficher tout de suite, puis masquer ou remontrer le texte
 $('image').onclick = () => {
@@ -183,22 +243,19 @@ function render() {
   $('cv').setAttribute('aria-label', MAP[st.n - 1].cap);
   $('rec').textContent = RECITS[rec()][2] || RECITS[rec()][1]; $('num').textContent = st.n + '/110'; $('num').setAttribute('aria-label', 'Verset ' + st.n + ' sur 110, choisir un numéro');
   $('titre').firstChild.style.width = st.n / 1.1 + '%';
-  $('ar').textContent = $('fr').textContent = ''; $('ar').lang = text ? 'ar' : 'fr'; $('ar').dir = text ? 'rtl' : 'ltr';
-  if (text) {
-    let [ar, fr] = text[st.n - 1];
-    // La source place la basmala devant le verset 1 : on l'affiche sur sa propre ligne, sans rien modifier.
-    if (st.n === 1) { const w = ar.split(' '), b = document.createElement('span'); b.className = 'b'; b.textContent = w.slice(0, 4).join(' '); $('ar').append(b); ar = w.slice(4).join(' '); }
-    $('ar').append(afficher(ar)); $('fr').textContent = fr;
-  } else $('ar').textContent = failed ? 'Texte indisponible. Vérifie ta connexion, puis appuie sur la flèche droite.' : 'Chargement du texte...';
-  $('read').scrollTop = 0; fit(); jouer(); save(KEY, st);
+  $('ar').lang = text ? 'ar' : 'fr'; $('ar').dir = text ? 'rtl' : 'ltr'; vue = 0;
+  if (text) { $('fr').textContent = text[st.n - 1][1]; paginer(); tourner(0, true); }
+  else $('ar').textContent = failed ? 'Texte indisponible. Vérifie ta connexion, puis appuie sur la flèche droite.' : 'Chargement du texte...';
+  save(KEY, st);
 }
-function go(n) { n = n > 110 ? 1 : Math.max(1, n); if (n === st.n) return; st.n = n; t0 = performance.now(); render(); }
+function go(n) { n = n > 110 ? 1 : Math.max(1, n); if (n === st.n) return; st.n = n; t0 = performance.now(); render(); if (lecture) lire(); }
 function act(k) {
   if (!$('menu').hidden) menu(false);
   if (!$('aller').hidden) saisie(false);
-  if (k === 'next') return !text && failed ? fetchText() : go(st.n + 1);
-  if (k === 'prev') return go(st.n - 1);
-  if (k === 'size') { st.taille = (st.taille + 1) % 3; fit(); save(KEY, st); }
+  if (k === 'next') return !text && failed ? fetchText() : feuilleter(1) || go(st.n + 1);
+  if (k === 'prev') return feuilleter(-1) || go(st.n - 1);
+  if (k === 'son') return lecture ? taire() : lire();
+  if (k === 'size') { st.taille = (st.taille + 1) % 3; recaler(); save(KEY, st); }
 }
 document.querySelectorAll('[data-k]').forEach(b => b.onclick = () => act(b.dataset.k));
 addEventListener('keydown', e => {
@@ -208,6 +265,35 @@ addEventListener('keydown', e => {
   if (!$('menu').hidden) return;
   if (e.key === 'ArrowRight') act('next'); if (e.key === 'ArrowLeft') act('prev');
 });
+
+/* ---------- Récitation : un fichier par verset, MOTS donne le début de chaque mot (recitation.js) ---------- */
+const au = new Audio(), fichier = n => `audio/${String(n).padStart(3, '0')}.m4a`;
+let lecture = false; au.preload = 'auto';
+const debut = k => k ? MOTS[st.n - 1][pages[k].i] : 0;
+function bouton() {
+  const b = $('son'); b.classList.toggle('on', lecture); b.setAttribute('aria-label', lecture ? 'Mettre la récitation en pause' : 'Écouter la récitation');
+  b.querySelector('path').setAttribute('d', lecture ? 'M5 3h5v18H5zM14 3h5v18h-5z' : 'M6 3l15 9-15 9z');
+}
+function lire() { // lit le verset affiché, à partir de la partie affichée
+  if (!text) return;
+  const f = fichier(st.n);
+  if (au.dataset.f !== f || au.error) { au.dataset.f = f; au.src = f; }
+  lecture = true; bouton();
+  if (!enPause()) caler();
+  au.play().catch(e => { if (e.name !== 'AbortError') muet(); });
+}
+// En pause au milieu de la partie affichée : on reprend où on en était
+const enPause = () => au.currentTime > debut(page) && au.currentTime < (page < pages.length - 1 ? debut(page + 1) : au.duration - .2);
+function caler() { au.currentTime = debut(page); }
+function taire() { lecture = false; au.pause(); bouton(); }
+function muet() { taire(); $('rec').textContent = 'Son indisponible'; }
+au.onended = () => { if (!lecture) return; if (st.n < 110) go(st.n + 1); else taire(); };
+au.onpause = () => { if (lecture && !au.ended && au.readyState > 2 && !au.seeking) taire(); }; // appel, casque débranché...
+au.ontimeupdate = () => { // la page tourne quand la récitation y arrive
+  if (!lecture || au.seeking || au.dataset.f !== fichier(st.n)) return;
+  const k = pages.findLastIndex((p, i) => debut(i) <= au.currentTime + .15);
+  if (k > page) tourner(k, true);
+};
 
 /* ---------- Liste des récits, installation, état hors ligne ---------- */
 function menu(open) {
@@ -236,6 +322,13 @@ const installed = () => matchMedia('(display-mode: standalone)').matches || navi
 const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); prompt = e; });
 addEventListener('appinstalled', () => { prompt = null; menu(false); });
+// Télécharge la récitation en arrière-plan pour l'écouter sans réseau (le service worker garde chaque fichier)
+async function sonsPrets() { try { return (await (await caches.open('kahf-audio-1')).keys()).length; } catch { return 0; } }
+async function garderSons() {
+  if (!navigator.serviceWorker?.controller || navigator.connection?.saveData) return;
+  const c = await caches.open('kahf-audio-1'), d = st.n;
+  for (let i = 0; i < 110; i++) { const n = (d - 1 + i) % 110 + 1; if (!await c.match(fichier(n))) try { await fetch(fichier(n)); } catch { return; } }
+}
 async function offlineReady() {
   if (!('caches' in window) || !navigator.serviceWorker?.controller) return false;
   const has = u => caches.match(u, { ignoreVary: true });
@@ -243,7 +336,7 @@ async function offlineReady() {
 }
 function addInstall() {
   const info = document.createElement('p'); info.className = 'info';
-  offlineReady().then(ok => { info.append(ok ? 'Prêt hors ligne.' : 'Pas encore prêt hors ligne : garde la connexion.'); });
+  offlineReady().then(ok => { info.append(ok ? 'Prêt hors ligne.' : 'Pas encore prêt hors ligne : garde la connexion.'); return sonsPrets(); }).then(n => info.append(n < 110 ? ` Récitation : ${n}/110 versets gardés.` : ' Récitation comprise.'));
   $('menu').append(info);
   if (installed()) return;
   if (prompt) {
@@ -272,10 +365,11 @@ const cx = $('cv').getContext('2d');
 let last = 0;
 (function loop(now) { if (now - last > 80) { last = now; drawVerse(cx, st.n, still.matches ? 2 : Math.max(0, now - t0) / 1000 + 1); } requestAnimationFrame(loop); })(performance.now());
 text ? render() : fetchText();
-const cale = () => { fit(); ajuster(); };
+const cale = recaler;
 new ResizeObserver(cale).observe($('zone')); document.fonts.ready.then(cale); document.fonts.addEventListener('loadingdone', cale);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(e => console.error('Mode hors ligne indisponible', e));
 navigator.storage?.persist?.();
+if ('serviceWorker' in navigator) { navigator.serviceWorker.ready.then(() => setTimeout(garderSons, 3000)); addEventListener('online', garderSons); }
 </script>
 </body>
 </html>
