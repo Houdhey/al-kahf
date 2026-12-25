@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2747a8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Al-Kahf">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-180.png">
+<title>Al-Kahf, double écran</title>
+<link rel="stylesheet" crossorigin href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Atkinson+Hyperlegible&family=VT323&display=swap">
+<style>
+:root{--sa:calc(env(safe-area-inset-top,0px) + env(safe-area-inset-bottom,0px));--w:max(230px,min(calc((100dvh - 118px - var(--sa))/1.5),calc(100vw - 350px)));--shell:#2747a8;--shell2:#1b337f;--ink:#1d2140;--px:"VT323",monospace}
+*{box-sizing:border-box;margin:0}
+body{min-height:100dvh;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px);overscroll-behavior:none;display:grid;place-items:center;background:#aebbd6;font-family:var(--px);color:var(--ink);overflow-x:hidden}
+.half{background:var(--shell);padding:16px 0;display:grid;grid-template-columns:150px var(--w) 150px;justify-content:center;align-items:center}
+.top{border-radius:22px 22px 4px 4px;border-bottom:3px solid var(--shell2)}
+.bot{border-radius:4px 4px 22px 22px;border-top:3px solid #4668cc}
+.hinge{height:18px;margin:0 60px;background:var(--shell2);display:flex;justify-content:center;align-items:center;gap:8px}
+.hinge i{width:6px;height:6px;background:#7df09a}
+.screen{width:var(--w);aspect-ratio:4/3;border:5px solid #0c1024;border-radius:5px;position:relative;overflow:hidden;background:#0c1024}
+.top .screen{grid-column:2}
+canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
+#cap{position:absolute;left:0;right:0;bottom:0;padding:5px 10px;background:#0c1024d9;color:#fff;font-size:21px;line-height:1.1;text-align:center}
+.speaker{display:grid;grid-template-columns:repeat(4,6px);gap:8px;justify-self:center}
+.speaker i{width:6px;height:6px;border-radius:50%;background:var(--shell2)}
+#touch{background:#f3f5fb;display:flex;flex-direction:column}
+#bar{background:#38488f;color:#fff;padding:3px 10px;font-size:20px;line-height:1.1;display:flex;justify-content:space-between;gap:8px;white-space:nowrap}
+#bar span:first-child{overflow:hidden;text-overflow:ellipsis}
+#prog{height:5px;background:#c3cbe6}#prog i{display:block;height:100%;background:#e8652b}
+#read{flex:1;overflow-y:auto;padding:8px 14px 14px;min-height:0}
+#ar{font-family:"Amiri Quran",serif;font-size:calc(26px*var(--z,1));line-height:2.15;text-align:center}
+#ar .b{display:block;font-size:.8em;color:#38488f}
+#tl,#fr{font-family:"Atkinson Hyperlegible",sans-serif;font-size:calc(16px*var(--z,1));line-height:1.45;margin-top:8px}
+#tl{color:#5a628a;font-style:italic}
+#menu{position:absolute;inset:0;background:#f3f5fb;overflow-y:auto;padding:8px}
+#menu button{display:flex;justify-content:space-between;gap:10px;width:100%;font:21px/1 var(--px);text-align:left;padding:9px 10px;margin-bottom:4px;border:2px solid #38488f;background:#fff;color:var(--ink);cursor:pointer}
+#menu button.on,#menu button:hover{background:#38488f;color:#fff}
+#menu .info{font:17px/1.25 var(--px);padding:6px 4px}
+#menu button.inst{background:#ffd23f;border-color:#8a6a00}#menu button.inst:hover{color:var(--ink)}
+[hidden]{display:none!important}
+.pad{justify-self:center;display:grid;gap:18px;justify-items:center}
+.dp{display:grid;grid-template:repeat(3,36px)/repeat(3,36px)}
+.dp button,.dp b{background:#11152b;color:#aab4da;border:0;font:14px var(--px)}
+.dp button:nth-of-type(1){grid-area:1/2;border-radius:6px 6px 0 0}.dp button:nth-of-type(2){grid-area:2/1;border-radius:6px 0 0 6px}.dp b{grid-area:2/2}.dp button:nth-of-type(3){grid-area:2/3;border-radius:0 6px 6px 0}.dp button:nth-of-type(4){grid-area:3/2;border-radius:0 0 6px 6px}
+.ab{display:grid;grid-template:repeat(3,38px)/repeat(3,38px)}
+.ab button{border-radius:50%;border:0;background:#11152b;color:#fff;font:24px var(--px);margin:1px}
+.ab button:nth-child(1){grid-area:1/2}.ab button:nth-child(2){grid-area:2/1}.ab button:nth-child(3){grid-area:2/3}.ab button:nth-child(4){grid-area:3/2}
+.sm{display:flex;gap:8px}.sm button{background:#11152b;color:#fff;border:0;border-radius:12px;font:18px/1 var(--px);padding:6px 11px}
+.con button{cursor:pointer;touch-action:manipulation}.pad button:active{transform:translateY(2px);background:#e8652b}
+button:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
+@media(max-width:700px){
+ :root{--w:max(230px,min(calc(100vw - 24px),calc((100dvh - 258px - var(--sa))/1.5)))}
+ .con{width:100%}.half{padding:10px 0;grid-template-columns:1fr 1fr;justify-items:center;row-gap:14px}
+ .screen,.top .screen{grid-column:1/3;grid-row:1}.speaker{display:none}.pad{gap:10px}
+}
+</style>
+</head>
+<body>
+<main class="con">
+  <section class="half top">
+    <div class="speaker" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="screen"><canvas id="cv" width="256" height="192" role="img"></canvas><div id="cap"></div></div>
+    <div class="speaker" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  </section>
+  <div class="hinge" aria-hidden="true"><i></i></div>
+  <section class="half bot">
+    <div class="pad">
+      <div class="dp"><button data-k="up" aria-label="Défiler vers le haut">▲</button><button data-k="prev" aria-label="Verset précédent">◀</button><b></b><button data-k="next" aria-label="Verset suivant">▶</button><button data-k="down" aria-label="Défiler vers le bas">▼</button></div>
+      <div class="sm"><button data-k="L" aria-label="Récit précédent">L</button><button data-k="size" aria-label="Taille du texte">Taille</button></div>
+    </div>
+    <div class="screen" id="touch">
+      <div id="bar"><span id="rec"></span><span id="num"></span></div><div id="prog"><i></i></div>
+      <div id="read" tabindex="0"><p id="ar" lang="ar" dir="rtl"></p><p id="tl"></p><p id="fr"></p></div>
+      <div id="menu" hidden></div>
+    </div>
+    <div class="pad">
+      <div class="ab"><button data-k="fr" title="Traduction" aria-label="X : traduction">X</button><button data-k="tl" title="Translittération" aria-label="Y : translittération">Y</button><button data-k="next" title="Suivant" aria-label="A : verset suivant">A</button><button data-k="prev" title="Précédent" aria-label="B : verset précédent">B</button></div>
+      <div class="sm"><button data-k="menu">Menu</button><button data-k="R" aria-label="Récit suivant">R</button></div>
+    </div>
+  </section>
+</main>
+<script src="scenes.js"></script>
+<script>
+const $ = id => document.getElementById(id), KEY = 'kahf-etat', TXT = 'kahf-texte-v1';
+const load = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+const RECITS = [[1, 'Le Livre révélé'], [9, 'Les gens de la caverne'], [27, 'Le choix et la récompense'], [32, 'L’homme aux deux jardins'], [45, 'La vie d’ici-bas et le Jour'], [60, 'Moussa et Al-Khidr'], [83, 'Dhul-Qarnayn'], [99, 'La fin et l’espoir']];
+const st = Object.assign({ n: 1, fr: true, tl: false, z: 0 }, load(KEY));
+let text = load(TXT), t0 = performance.now(), failed = false;
+const rec = () => RECITS.findLastIndex(r => r[0] <= st.n);
+
+function render() {
+  $('cap').textContent = MAP[st.n - 1].cap; $('cv').setAttribute('aria-label', MAP[st.n - 1].cap);
+  $('rec').textContent = RECITS[rec()][1]; $('num').textContent = st.n + ' / 110';
+  $('prog').firstChild.style.width = st.n / 1.1 + '%';
+  document.documentElement.style.setProperty('--z', [1, 1.25, 1.5][st.z]);
+  $('ar').textContent = $('tl').textContent = $('fr').textContent = '';
+  if (text) {
+    const v = text[st.n - 1]; let ar = v[0];
+    // La source place la basmala devant le verset 1 : on l'affiche sur sa propre ligne, sans rien modifier.
+    if (st.n === 1) { const w = ar.split(' '); const b = document.createElement('span'); b.className = 'b'; b.textContent = w.slice(0, 4).join(' '); $('ar').append(b); ar = w.slice(4).join(' '); }
+    $('ar').append(ar); $('fr').textContent = v[1]; $('tl').textContent = v[2];
+  } else $('fr').textContent = failed ? 'Texte indisponible. Vérifie ta connexion, puis appuie sur A pour réessayer.' : 'Chargement du texte...';
+  $('fr').hidden = !!text && !st.fr; $('tl').hidden = !st.tl;
+  save(KEY, st);
+}
+function go(n) { n = Math.max(1, Math.min(110, n)); if (n !== st.n) { st.n = n; t0 = performance.now(); $('read').scrollTop = 0; } render(); }
+function menu(open) {
+  $('menu').hidden = !open; if (!open) return;
+  $('menu').replaceChildren(...RECITS.map((r, i) => { const b = document.createElement('button'), e = (RECITS[i + 1] || [111])[0] - 1; b.innerHTML = `<span>${r[1]}</span><span>${r[0]}-${e}</span>`; b.className = i === rec() ? 'on' : ''; b.onclick = () => { menu(false); go(r[0]); }; return b; }));
+  addInstall();
+  $('menu').querySelector('.on').focus();
+}
+// Installation et état hors ligne, en bas du menu
+let prompt = null;
+const installed = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); prompt = e; });
+addEventListener('appinstalled', () => { prompt = null; menu(false); });
+async function offlineReady() {
+  if (!('caches' in window) || !navigator.serviceWorker?.controller) return false;
+  const has = u => caches.match(u, { ignoreVary: true });
+  return !!(text && await has('./') && await has('scenes.js'));
+}
+function addInstall() {
+  const info = document.createElement('p'); info.className = 'info';
+  offlineReady().then(ok => { info.append(ok ? 'Prêt hors ligne.' : 'Pas encore prêt hors ligne : garde la connexion.'); });
+  $('menu').append(info);
+  if (installed()) return;
+  if (prompt) {
+    const b = document.createElement('button'); b.className = 'inst'; b.textContent = 'Installer l’app';
+    b.onclick = async () => { const p = prompt; prompt = null; await p.prompt(); menu(false); };
+    $('menu').append(b);
+  } else {
+    const how = document.createElement('p'); how.className = 'info';
+    how.textContent = isIOS ? 'Pour installer : dans Safari, touche Partager, puis « Sur l’écran d’accueil ».' : 'Pour installer : ouvre le menu du navigateur, puis « Installer » ou « Ajouter à l’écran d’accueil ».';
+    $('menu').append(how);
+  }
+}
+function act(k) {
+  if (k === 'menu') return menu($('menu').hidden);
+  const box = $('menu').hidden ? $('read') : $('menu');
+  if (k === 'up' || k === 'down') return box.scrollBy({ top: k === 'up' ? -70 : 70 });
+  menu(false);
+  if (k === 'next') { if (!text && failed) return fetchText(); go(st.n + 1); }
+  if (k === 'prev') go(st.n - 1);
+  if (k === 'L') go(RECITS[Math.max(0, rec() - (st.n === RECITS[rec()][0] ? 1 : 0))][0]);
+  if (k === 'R') go((RECITS[rec() + 1] || [110])[0]);
+  if (k === 'fr' || k === 'tl') { st[k] = !st[k]; render(); }
+  if (k === 'size') { st.z = (st.z + 1) % 3; render(); }
+}
+document.querySelectorAll('[data-k]').forEach(b => b.onclick = () => act(b.dataset.k));
+addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = { ArrowRight: 'next', ArrowLeft: 'prev', ArrowUp: 'up', ArrowDown: 'down', a: 'next', b: 'prev', x: 'fr', y: 'tl', l: 'L', r: 'R', m: 'menu' }[e.key.length === 1 ? e.key.toLowerCase() : e.key];
+  if (e.key === 'Escape') menu(false); else if (k) { e.preventDefault(); act(k); }
+});
+async function fetchText() {
+  failed = false; render();
+  try {
+    const r = await fetch('https://api.alquran.cloud/v1/surah/18/editions/quran-uthmani,fr.hamidullah,en.transliteration');
+    const d = (await r.json()).data;
+    if (d.length !== 3 || d.some(e => e.ayahs.length !== 110)) throw 0;
+    text = d[0].ayahs.map((a, i) => [a.text.replace(/^\uFEFF/, '').trim(), d[1].ayahs[i].text, d[2].ayahs[i].text]);
+    save(TXT, text);
+  } catch { failed = true; }
+  render();
+}
+const cx = $('cv').getContext('2d'), still = matchMedia('(prefers-reduced-motion: reduce)');
+let last = 0;
+(function loop(now) { if (now - last > 80) { last = now; drawVerse(cx, st.n, still.matches ? 2 : Math.max(0, now - t0) / 1000 + 1); } requestAnimationFrame(loop); })(performance.now());
+text ? render() : fetchText();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(e => console.error('Mode hors ligne indisponible', e));
+navigator.storage?.persist?.();
+</script>
+</body>
+</html>
