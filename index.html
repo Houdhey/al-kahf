@@ -251,7 +251,7 @@ function jouer(anime) {
     const e = document.createElement('p'); e.className = k < page ? 'phrase deja' : 'phrase';
     for (const mot of p.split(' ')) {
       const m = document.createElement('i'); if (e.firstChild) e.append(' ');
-      for (const c of mot) { const x = document.createElement('span'); x.textContent = c; x.style.setProperty('--t', t + 'ms'); m.append(x); if (k === page) { t += PAR_LETTRE; lettres.push(x); } }
+      for (const c of mot) { const x = document.createElement('span'); x.textContent = c; x.style.setProperty('--t', t + 'ms'); x.style.transitionDelay = m.childNodes.length * 25 + 'ms'; m.append(x); if (k === page) { t += PAR_LETTRE; lettres.push(x); } }
       e.append(m); if (k === page) t += PAR_LETTRE;
     }
     if (k === page) t += PAUSE;
@@ -344,6 +344,8 @@ function suivre() {
   if (w !== motVu) surligner(w);
   if (!$('cues').classList.contains('voix')) return;
   montre = Math.max(montre, Math.ceil(avance(q, t, M) * lettres.length)); // la traduction, elle, ne recule pas
+  // un mot commencé s'affiche toujours en entier
+  while (montre && montre < lettres.length && lettres[montre].parentNode === lettres[montre - 1].parentNode) montre++;
   const n = montre;
   for (let i = 0; i < lettres.length; i++) lettres[i].classList.toggle('vu', i < n);
 }
