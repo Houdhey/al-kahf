@@ -35,7 +35,7 @@ canvas{width:100%;height:100%;display:block;object-fit:cover;image-rendering:pix
 #image.nu::after,#image.nu #cues{opacity:0}
 /* Traduction : les phrases s'ajoutent l'une après l'autre et restent affichées */
 #cues{position:absolute;inset:0;z-index:1;padding:5cqw 4cqw 3cqw;overflow-y:auto;scrollbar-width:none;color:#fff;font-family:var(--kh);line-height:1.55;letter-spacing:.05em;text-shadow:0 0 6px #070a1c,0 1px 2px #070a1c;transition:opacity .4s}
-#cues.plein{background:#070a1c80}
+#cues.plein{background:#070a1c55;text-shadow:0 0 5px #070a1c,0 0 9px #070a1c,0 1px 2px #070a1c}
 .phrase{margin-bottom:.6em}
 .phrase:nth-child(even){padding-left:6cqw}
 .phrase i{font-style:normal;white-space:nowrap}
@@ -132,6 +132,7 @@ svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:3;stroke-l
   </div>
 </main>
 <script src="scenes.js"></script>
+<script src="vivant.js"></script>
 <script src="recitation.js"></script>
 <script src="glyphes.js"></script>
 <script>
@@ -222,6 +223,9 @@ function paginer() {
   // La traduction s'accumule sur l'image tant qu'il reste de la place
   let deb = 0; o.forEach((p, k) => { if (k > deb && !rentre(o.slice(deb, k + 1).map(x => x.fr))) deb = k; p.e = deb; });
   c.style.paddingRight = ''; pages = o;
+  // Rang de la première lettre de chaque partie, pour placer les éléments animés
+  let r = 0; for (const p of o) { p.r = r; r += p.fr.replace(/ /g, '').length; }
+  monter(st.n, o.map(p => p.fr).join(' '));
 }
 function tourner(k, anime) {
   page = k; ecrire(mots(st.n), pages[k].i, pages[k].j); $('read').scrollTop = 0;
@@ -253,15 +257,21 @@ function phrases(s) {
   return join(l, LONG);
 }
 const PAR_LETTRE = 30, PAUSE = 650;
+let debutA = 0, temps = []; // départ de l'animation et instant de chaque lettre
+function rangVu() { // lettres de la traduction déjà affichées, toutes parties comprises
+  if (!pages.length) return -1;
+  const c = $('cues').classList, d = performance.now() - debutA;
+  return pages[page].r + (c.contains('voix') ? montre : c.contains('fini') ? lettres.length : temps.filter(x => x <= d).length);
+}
 let finA = 0, montre = 0, lettres = []; // lettres de la partie affichée, dans l'ordre
 function jouer(anime) {
   const b = $('cues'); b.replaceChildren(); b.className = lecture ? 'voix' : still.matches || !anime ? 'fini' : ''; lettres = []; montre = 0; $('image').classList.remove('nu'); b.scrollTop = 0;
-  let t = 400;
+  let t = 400; debutA = performance.now(); temps = [];
   for (let k = pages[page].e; k <= page; k++) for (const p of phrases(pages[k].fr)) {
     const e = document.createElement('p'); e.className = k < page ? 'phrase deja' : 'phrase';
     for (const mot of p.split(' ')) {
       const m = document.createElement('i'); if (e.firstChild) e.append(' ');
-      for (const c of mot) { const x = document.createElement('span'); x.textContent = c; x.style.setProperty('--t', t + 'ms'); x.style.transitionDelay = m.childNodes.length * 25 + 'ms'; m.append(x); if (k === page) { t += PAR_LETTRE; lettres.push(x); } }
+      for (const c of mot) { const x = document.createElement('span'); x.textContent = c; x.style.setProperty('--t', t + 'ms'); x.style.transitionDelay = m.childNodes.length * 25 + 'ms'; m.append(x); if (k === page) { temps.push(t); t += PAR_LETTRE; lettres.push(x); } }
       e.append(m); if (k === page) t += PAR_LETTRE;
     }
     if (k === page) t += PAUSE;
@@ -495,7 +505,7 @@ async function fetchText() {
 }
 const cx = $('cv').getContext('2d');
 let last = 0;
-(function loop(now) { suivre(); if (now - last > 80) { last = now; drawVerse(cx, st.n, still.matches ? 2 : Math.max(0, now - t0) / 1000 + 1); } requestAnimationFrame(loop); })(performance.now());
+(function loop(now) { suivre(); if (now - last > 45) { last = now; drawVerse(cx, st.n, still.matches ? 2 : now / 1000, rangVu(), pages[page]?.r ?? 0, still.matches); } requestAnimationFrame(loop); })(performance.now());
 text ? render() : fetchText();
 const cale = recaler;
 new ResizeObserver(cale).observe($('zone')); document.fonts.ready.then(cale); document.fonts.addEventListener('loadingdone', cale);

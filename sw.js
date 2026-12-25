@@ -1,8 +1,8 @@
 // Hors ligne : tout est servi depuis le cache, puis rafraîchi en arrière-plan quand il y a du réseau.
-const CACHE = 'kahf-v11';
+const CACHE = 'kahf-v12';
 // La récitation a son propre cache : elle n'est pas retéléchargée à chaque version. À changer seulement si les fichiers changent.
 const SONS = 'kahf-audio-1', MUSHAF = 'kahf-mushaf-1';
-const SHELL = ['./', 'index.html', 'scenes.js', 'recitation.js', 'glyphes.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-180.png'];
+const SHELL = ['./', 'index.html', 'scenes.js', 'vivant.js', 'recitation.js', 'glyphes.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-180.png'];
 const TEXTE = 'https://api.alquran.cloud/v1/surah/18/editions/quran-uthmani,fr.hamidullah';
 const POLICES = 'https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Andika&family=VT323&display=swap';
 
