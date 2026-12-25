@@ -58,7 +58,9 @@ canvas{width:100%;height:100%;display:block;object-fit:cover;image-rendering:pix
 #titre i{position:absolute;left:0;bottom:0;height:5px;background:var(--orange)}
 #zone{position:relative;min-height:0}
 #read{height:100%;overflow-y:auto;scrollbar-width:none;padding:0 8px;display:flex;-webkit-overflow-scrolling:touch}
-#ar{margin:auto;width:100%;padding:2px 0 4px .5em;font-family:"Amiri Quran",serif;line-height:2.05;text-align:center}
+#ar{margin:auto;width:100%;padding:2px 0 4px .5em;font-family:"Amiri Quran",serif;line-height:2.05;text-align:center;color:#000;border-radius:10px}
+#ar.mushaf{line-height:1.65;padding:.22em .2em 0}
+#ar.lu{background:#fef3c6;box-shadow:0 5px #fef3c6} /* verset en cours de récitation */
 #ar .b{display:block;font-size:.72em;color:var(--barre)}
 /* Verset en plusieurs parties : la taille ne change pas, on tourne la page */
 .multi #read{padding-bottom:30px}
@@ -114,6 +116,7 @@ svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:3;stroke-l
 </main>
 <script src="scenes.js"></script>
 <script src="recitation.js"></script>
+<script src="glyphes.js"></script>
 <script>
 const $ = id => document.getElementById(id), KEY = 'kahf-etat', TXT = 'kahf-texte-v2';
 const load = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
@@ -129,11 +132,23 @@ let pages = [], page = 0, vue = 0; // pages : {i, j} mots arabes, {fr} phrases, 
 const SIGNE = /^[\u06D6-\u06ED]+$/, ARRET = /[\u06D6-\u06D8\u06DA\u06DB]$/;
 // Mots arabes ; un signe de pause isolé reste avec son mot
 const mots = n => text[n - 1][0].split(' ').reduce((o, m) => { if (o.length && (SIGNE.test(m) || SIGNE.test(o[o.length - 1]))) o[o.length - 1] += ' ' + m; else o.push(m); return o; }, []);
+// Police du mushaf de Médine : un fichier par page, chaque mot est un glyphe. Si elle manque, on écrit en Amiri Quran.
+const POLICES = {};
+function police(p) {
+  if (!POLICES[p]) { const f = POLICES[p] = new FontFace('p' + p, `url(mushaf/p${String(p).padStart(3, '0')}.woff2)`); document.fonts.add(f); f.load().catch(() => { delete POLICES[p]; document.fonts.delete(f); }); }
+  return POLICES[p];
+}
+const besoin = n => (n === 1 ? [1] : []).concat(GLYPHES[n - 1][0]);
+const mushaf = n => besoin(n).every(p => POLICES[p]?.status === 'loaded');
 function ecrire(m, i, j) {
-  const p = $('ar'); p.textContent = '';
+  const p = $('ar'), g = mushaf(st.n), page = 'p' + GLYPHES[st.n - 1][0]; p.textContent = '';
+  p.classList.toggle('mushaf', g); p.style.fontFamily = g ? page : '';
+  // Les glyphes ne se lisent pas à voix haute : le vrai texte est donné aux lecteurs d'écran.
+  if (g) { p.setAttribute('role', 'img'); p.setAttribute('aria-label', m.slice(i, j).join(' ')); } else { p.removeAttribute('role'); p.removeAttribute('aria-label'); }
+  const b0 = st.n === 1 ? 4 : 0, mot = g ? (a, z) => GLYPHES[st.n - 1].slice(a - b0 + 1, z - b0 + 1).join(' ') : (a, z) => afficher(m.slice(a, z).join(' '));
   // La source place la basmala devant le verset 1 : on l'affiche sur sa propre ligne, sans rien modifier.
-  if (st.n === 1 && i < 4) { const b = document.createElement('span'); b.className = 'b'; b.textContent = afficher(m.slice(i, Math.min(4, j)).join(' ')); p.append(b); i = 4; }
-  if (i < j) p.append(afficher(m.slice(i, j).join(' ')));
+  if (i < b0) { const b = document.createElement('span'), z = Math.min(b0, j); b.className = 'b'; if (g) b.style.fontFamily = 'p1'; b.textContent = g ? BASMALA.slice(i, z).join(' ') : afficher(m.slice(i, z).join(' ')); p.append(b); i = b0; }
+  if (i < j) p.append(mot(i, j));
 }
 function decouper(m, N, fin) { // N parties équilibrées, coupées de préférence sur un signe de pause
   const len = [0]; for (const x of m) len.push(len[len.length - 1] + x.length);
@@ -160,7 +175,7 @@ function paginer() {
   const box = $('read'), z = $('zone'), c = $('cues'), im = $('image'), m = mots(st.n), L = m.length;
   const tient = () => box.scrollHeight <= box.clientHeight;
   z.classList.remove('multi');
-  $('ar').style.fontSize = Math.max(26, Math.min(46, (z.clientHeight - 38) / 6.15, z.clientWidth * .115)) * [.66, .82, 1][st.taille] + 'px';
+  $('ar').style.fontSize = Math.max(26, Math.min(46, (z.clientHeight - 38) / 6.15, z.clientWidth * .115)) * [.66, .82, 1][st.taille] * (mushaf(st.n) ? .93 : 1) + 'px';
   c.style.fontSize = Math.min(im.clientWidth * .046, im.clientHeight * .062) + 'px';
   let fin = Array(L).fill(L), N = 1; ecrire(m, 0, L);
   if (!tient()) {
@@ -185,7 +200,7 @@ function tourner(k, anime) {
   jouer(anime && k >= vue); vue = Math.max(vue, k + 1);
 }
 function recaler() { // changement de taille ou d'écran : on garde la partie en cours
-  if (!text) return;
+  if (!text || !pages.length) return;
   const avant = JSON.stringify(pages), i = pages[page]?.i ?? 0, html = [...$('cues').childNodes]; paginer();
   if (JSON.stringify(pages) === avant) { ecrire(mots(st.n), pages[page].i, pages[page].j); $('cues').replaceChildren(...html); return; }
   vue = 0; tourner(pages.findLastIndex(p => p.i <= i), false);
@@ -244,11 +259,21 @@ function render() {
   $('rec').textContent = RECITS[rec()][2] || RECITS[rec()][1]; $('num').textContent = st.n + '/110'; $('num').setAttribute('aria-label', 'Verset ' + st.n + ' sur 110, choisir un numéro');
   $('titre').firstChild.style.width = st.n / 1.1 + '%';
   $('ar').lang = text ? 'ar' : 'fr'; $('ar').dir = text ? 'rtl' : 'ltr'; vue = 0;
-  if (text) { $('fr').textContent = text[st.n - 1][1]; paginer(); tourner(0, true); }
+  pages = []; page = 0;
+  if (text) {
+    const n = st.n, montrer = () => { if (st.n === n && !pages.length) { paginer(); tourner(0, true); } };
+    $('fr').textContent = text[n - 1][1];
+    if (mushaf(n)) montrer();
+    else {
+      $('ar').textContent = ''; $('cues').replaceChildren(); $('suite').hidden = true;
+      Promise.race([Promise.allSettled(besoin(n).map(p => police(p).load())), new Promise(f => setTimeout(f, 2500))]).then(montrer);
+    }
+    for (const v of [n + 1, n - 1]) if (v > 0 && v < 111) besoin(v).forEach(police); // pages voisines
+  }
   else $('ar').textContent = failed ? 'Texte indisponible. Vérifie ta connexion, puis appuie sur la flèche droite.' : 'Chargement du texte...';
   save(KEY, st);
 }
-function go(n) { n = n > 110 ? 1 : Math.max(1, n); if (n === st.n) return; st.n = n; t0 = performance.now(); render(); if (lecture) lire(); }
+function go(n) { n = n > 110 ? 1 : Math.max(1, n); if (n === st.n) return; if (lecture) taire(); st.n = n; t0 = performance.now(); render(); }
 function act(k) {
   if (!$('menu').hidden) menu(false);
   if (!$('aller').hidden) saisie(false);
@@ -271,13 +296,14 @@ const au = new Audio(), fichier = n => `audio/${String(n).padStart(3, '0')}.m4a`
 let lecture = false; au.preload = 'auto';
 const debut = k => k ? MOTS[st.n - 1][pages[k].i] : 0;
 function bouton() {
-  const b = $('son'); b.classList.toggle('on', lecture); b.setAttribute('aria-label', lecture ? 'Mettre la récitation en pause' : 'Écouter la récitation');
+  const b = $('son'); b.classList.toggle('on', lecture); $('ar').classList.toggle('lu', lecture); b.setAttribute('aria-label', lecture ? 'Mettre la récitation en pause' : 'Écouter la récitation');
   b.querySelector('path').setAttribute('d', lecture ? 'M5 3h5v18H5zM14 3h5v18h-5z' : 'M6 3l15 9-15 9z');
 }
 function lire() { // lit le verset affiché, à partir de la partie affichée
   if (!text) return;
   const f = fichier(st.n);
   if (au.dataset.f !== f || au.error) { au.dataset.f = f; au.src = f; }
+  if (au.ended && page === pages.length - 1) { if (page) tourner(0, false); caler(); } // verset terminé : on le reprend du début
   lecture = true; bouton();
   if (!enPause()) caler();
   au.play().catch(e => { if (e.name !== 'AbortError') muet(); });
@@ -287,7 +313,7 @@ const enPause = () => au.currentTime > debut(page) && au.currentTime < (page < p
 function caler() { au.currentTime = debut(page); }
 function taire() { lecture = false; au.pause(); bouton(); }
 function muet() { taire(); $('rec').textContent = 'Son indisponible'; }
-au.onended = () => { if (!lecture) return; if (st.n < 110) go(st.n + 1); else taire(); };
+au.onended = taire; // on s'arrête à la fin du verset affiché
 au.onpause = () => { if (lecture && !au.ended && au.readyState > 2 && !au.seeking) taire(); }; // appel, casque débranché...
 au.ontimeupdate = () => { // la page tourne quand la récitation y arrive
   if (!lecture || au.seeking || au.dataset.f !== fichier(st.n)) return;
@@ -332,7 +358,7 @@ async function garderSons() {
 async function offlineReady() {
   if (!('caches' in window) || !navigator.serviceWorker?.controller) return false;
   const has = u => caches.match(u, { ignoreVary: true });
-  return !!(text && await has('./') && await has('scenes.js'));
+  return !!(text && await has('./') && await has('scenes.js') && (await (await caches.open('kahf-mushaf-1')).keys()).length >= 13);
 }
 function addInstall() {
   const info = document.createElement('p'); info.className = 'info';
