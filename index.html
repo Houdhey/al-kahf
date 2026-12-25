@@ -49,9 +49,12 @@ canvas{width:100%;height:100%;display:block;object-fit:cover;image-rendering:pix
 #texte{background:#f3f5fb;display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr);min-height:0}
 #titre{padding:4px 5px 9px 8px;background:linear-gradient(var(--barre) calc(100% - 5px),#c3cbe6 0);color:#fff;position:relative}
 #barre,#aller{display:flex;align-items:center;gap:6px;height:32px;font-size:18px;line-height:1;white-space:nowrap}
-#rec{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+#rec{flex:1;min-width:0;max-height:32px;overflow:hidden;white-space:normal;font-size:16px;line-height:15px}
 #titre button{height:32px;padding:0 7px;border-radius:5px;background:#fff;color:var(--barre);font-size:17px;flex:none}
 #titre #num{background:#25326e;color:#fff;font-size:18px;min-width:62px}
+#titre #vit{min-width:84px;padding:0 4px}
+#titre #vit.lent{background:#ffd23f;color:var(--encre)}
+@media(max-width:359px){#titre #vit,#titre #changer{white-space:normal;min-width:0;width:54px;padding:0 2px;font-size:15px;line-height:14px}}
 #titre button:active{background:var(--orange);color:#fff}
 #aller{justify-content:center;gap:8px;font-size:20px}
 #aller input{width:64px;height:32px;border:2px solid #fff;border-radius:5px;background:#fff;color:var(--encre);font:22px/1 var(--px);text-align:center;padding:0}
@@ -65,7 +68,7 @@ canvas{width:100%;height:100%;display:block;object-fit:cover;image-rendering:pix
 #ar.mushaf{line-height:1.9;padding:.1em .2em 0}
 #ar{position:relative;isolation:isolate}
 /* Récitation : le jaune glisse d'un mot à l'autre */
-#ici{position:absolute;left:0;top:0;z-index:-1;border-radius:8px;background:#fef3c6;opacity:0;transition:transform .32s cubic-bezier(.4,0,.2,1),width .32s cubic-bezier(.4,0,.2,1),opacity .2s}
+#ici{position:absolute;left:0;top:0;z-index:-1;border-radius:8px;background:#fef3c6;opacity:0;transition:transform var(--g,.32s) cubic-bezier(.4,0,.2,1),width var(--g,.32s) cubic-bezier(.4,0,.2,1),opacity .2s}
 #ar.lu #ici.la{opacity:1}
 #ici.saut{transition:none}
 #ar .b{display:block;font-size:.72em;color:var(--barre)}
@@ -107,7 +110,7 @@ svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:3;stroke-l
   <div class="bas">
     <section id="texte" class="ecran">
       <div id="titre"><i></i>
-        <div id="barre"><span id="rec"></span><button id="changer">Changer verset</button><button id="num"></button></div>
+        <div id="barre"><span id="rec"></span><button id="vit"></button><button id="changer">Changer verset</button><button id="num"></button></div>
         <form id="aller" hidden novalidate><label for="nv">Aller au verset</label><input id="nv" type="text" inputmode="numeric" pattern="[0-9]*" enterkeyhint="go" maxlength="3" autocomplete="off"><span id="sur">/110</span><button>OK</button></form>
       </div>
       <div id="zone"><div id="read" tabindex="0"><p id="ar" lang="ar" dir="rtl"></p></div><button id="suite" hidden>Suite<b></b></button></div>
@@ -129,7 +132,7 @@ const $ = id => document.getElementById(id), KEY = 'kahf-etat', TXT = 'kahf-text
 const load = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 const RECITS = [[1, 'Le Livre révélé'], [9, 'Les gens de la caverne'], [27, 'Le choix et la récompense', 'Choix et récompense'], [32, 'L’homme aux deux jardins', 'Les deux jardins'], [45, 'La vie d’ici-bas et le Jour', 'La vie d’ici-bas'], [60, 'Moussa et Al-Khidr'], [83, 'Dhul-Qarnayn'], [99, 'La fin et l’espoir']];
-const old = load(KEY) || {}, st = { n: old.n >= 1 && old.n <= 110 ? old.n : 1, taille: old.taille ?? 2 };
+const old = load(KEY) || {}, st = { n: old.n >= 1 && old.n <= 110 ? old.n : 1, taille: old.taille ?? 2, vitesse: [1, .75, .5, .25].includes(old.vitesse) ? old.vitesse : 1 };
 let text = load(TXT), t0 = performance.now(), failed = false;
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 const rec = () => RECITS.findLastIndex(r => r[0] <= st.n);
@@ -313,6 +316,15 @@ addEventListener('keydown', e => {
 /* ---------- Récitation : un fichier par verset, MOTS donne l'instant de chaque mot récité (recitation.js) ---------- */
 const au = new Audio(), fichier = n => `audio/${String(n).padStart(3, '0')}.m4a`;
 let lecture = false; au.preload = 'auto';
+// Vitesse : la voix ralentit sans devenir grave. Le jaune et la traduction lisent la position du son, ils ralentissent donc avec lui.
+const VITESSES = [1, .75, .5, .25];
+function vitesse(v) {
+  st.vitesse = v; au.preservesPitch = au.webkitPreservesPitch = true; au.defaultPlaybackRate = au.playbackRate = v;
+  $('ar').style.setProperty('--g', .32 / Math.sqrt(v) + 's'); // glissement un peu plus lent aussi
+  const b = $('vit'); b.textContent = 'Speed ' + v + 'x'; b.classList.toggle('lent', v < 1); b.setAttribute('aria-label', 'Vitesse de la récitation : ' + v + 'x, toucher pour changer');
+}
+$('vit').onclick = () => { vitesse(VITESSES[(VITESSES.indexOf(st.vitesse) + 1) % 4]); save(KEY, st); };
+vitesse(st.vitesse);
 const debut = k => k ? MOTS[st.n - 1].find(x => x[1] === pages[k].i)[0] : 0;
 function bouton() {
   const b = $('son'); b.classList.toggle('on', lecture); $('ar').classList.toggle('lu', lecture); b.setAttribute('aria-label', lecture ? 'Mettre la récitation en pause' : 'Écouter la récitation');
@@ -338,7 +350,7 @@ au.onpause = () => { if (lecture && !au.ended && au.readyState > 2 && !au.seekin
 // À chaque image : page, mot surligné et traduction suivent la voix
 function suivre() {
   if (!lecture || au.seeking || !pages.length || au.dataset.f !== fichier(st.n)) return;
-  const t = au.currentTime + .08, M = MOTS[st.n - 1], q = Math.max(0, M.findLastIndex(x => x[0] <= t)), w = M[q][1];
+  const t = au.currentTime + .08 * au.playbackRate, M = MOTS[st.n - 1], q = Math.max(0, M.findLastIndex(x => x[0] <= t)), w = M[q][1];
   // Le récitateur reprend parfois quelques mots après une respiration : le jaune recule avec lui
   const k = pages.findLastIndex(p => p.i <= w); if (k !== page) tourner(k, true);
   if (w !== motVu) surligner(w);
