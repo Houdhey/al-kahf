@@ -1,5 +1,5 @@
 // Hors ligne : tout est servi depuis le cache, puis rafraîchi en arrière-plan quand il y a du réseau.
-const CACHE = 'kahf-v3';
+const CACHE = 'kahf-v4';
 const SHELL = ['./', 'index.html', 'scenes.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-180.png'];
 const TEXTE = 'https://api.alquran.cloud/v1/surah/18/editions/quran-uthmani,fr.hamidullah';
 const POLICES = 'https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Andika&family=VT323&display=swap';

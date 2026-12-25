@@ -31,23 +31,26 @@ button:focus-visible,[tabindex]:focus-visible{outline:3px solid #ffd23f;outline-
 
 #image{width:100%;aspect-ratio:4/3;max-height:44dvh;background:var(--noir);container-type:inline-size;cursor:pointer}
 canvas{width:100%;height:100%;display:block;object-fit:cover;image-rendering:pixelated}
-#image::after{content:"";position:absolute;inset:0;background:linear-gradient(#070a1cd9,#070a1c99 45%,#070a1c00 78%);pointer-events:none}
-#cues,#tout{position:absolute;inset:0;z-index:1;color:#fff;font-family:var(--kh);text-shadow:0 0 6px #070a1c,0 1px 2px #070a1c}
-/* Une phrase : dévoilée en fondu de gauche à droite, puis effacée d'un bloc */
-.cue{position:absolute;white-space:nowrap;font-size:4.7cqw;line-height:1.5;letter-spacing:.08em;transition:opacity .6s;
- -webkit-mask:linear-gradient(90deg,#000 40%,transparent 60%) 100% 0/250% 100% no-repeat;mask:linear-gradient(90deg,#000 40%,transparent 60%) 100% 0/250% 100% no-repeat;
- animation:devoile var(--d) linear forwards}
-.cue.out{opacity:0}
-@keyframes devoile{to{-webkit-mask-position:0 0;mask-position:0 0}}
-#tout{background:#070a1ccc;padding:8px 14px;overflow-y:auto;display:flex;line-height:1.4}
-#tout p{margin:auto;text-align:center}
+#image::after{content:"";position:absolute;inset:0;background:linear-gradient(#070a1cd9,#070a1c99 45%,#070a1c00 78%);pointer-events:none;transition:opacity .4s}
+#image.nu::after,#image.nu #cues{opacity:0}
+/* Traduction : les phrases s'ajoutent l'une après l'autre et restent affichées */
+#cues{position:absolute;inset:0;z-index:1;padding:5cqw 4cqw 3cqw;overflow-y:auto;scrollbar-width:none;color:#fff;font-family:var(--kh);line-height:1.42;letter-spacing:.05em;text-shadow:0 0 6px #070a1c,0 1px 2px #070a1c;transition:opacity .4s}
+#cues.dense{background:#070a1c80;padding:2.5cqw 3cqw;line-height:1.32;letter-spacing:.02em}
+.phrase{margin-bottom:.45em}
+.dense .phrase{margin-bottom:.22em}
+.phrase:nth-child(even){padding-left:6cqw}
+.dense .phrase:nth-child(even){padding-left:2.5cqw}
+.phrase i{font-style:normal;white-space:nowrap}
+.phrase span{opacity:0;animation:devoile .5s ease-out var(--t) forwards}
+.fini .phrase span{animation:none;opacity:1}
+@keyframes devoile{to{opacity:1}}
 
 #texte{background:#f3f5fb;display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr);min-height:0}
 #titre{display:flex;justify-content:space-between;gap:12px;width:100%;padding:3px 10px 8px;font-size:20px;line-height:1.1;background:linear-gradient(var(--barre) calc(100% - 5px),#c3cbe6 0);color:#fff;text-align:left;position:relative}
 #titre i{position:absolute;left:0;bottom:0;height:5px;background:var(--orange)}
 #zone{position:relative;min-height:0}
 #read{height:100%;overflow-y:auto;scrollbar-width:none;padding:0 8px;display:flex;-webkit-overflow-scrolling:touch}
-#ar{margin:auto;width:100%;padding:2px 0 4px;font-family:"Amiri Quran",serif;line-height:2.05;text-align:center}
+#ar{margin:auto;width:100%;padding:2px 0 4px .5em;font-family:"Amiri Quran",serif;line-height:2.05;text-align:center}
 #ar .b{display:block;font-size:.72em;color:var(--barre)}
 #suite{position:absolute;left:0;right:0;bottom:0;height:56px;background:linear-gradient(#f3f5fb00,#f3f5fb 80%);display:grid;place-items:end center;pointer-events:none;color:var(--orange)}
 nav{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;padding:0 6px}
@@ -75,7 +78,7 @@ svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:3;stroke-l
 </head>
 <body>
 <main id="app">
-  <div class="haut"><section id="image" class="ecran"><canvas id="cv" width="256" height="192" role="img"></canvas><p id="fr" class="vh"></p><div id="cues" aria-hidden="true"></div><div id="tout" hidden><p></p></div></section></div>
+  <div class="haut"><section id="image" class="ecran"><canvas id="cv" width="256" height="192" role="img"></canvas><p id="fr" class="vh"></p><div id="cues" aria-hidden="true"></div></section></div>
   <div class="charniere" aria-hidden="true"><i></i><b></b><i></i></div>
   <div class="bas">
     <section id="texte" class="ecran">
@@ -114,46 +117,48 @@ function suite() { const b = $('read'); $('suite').hidden = b.scrollHeight - b.c
 $('read').addEventListener('scroll', suite, { passive: true });
 
 /* ---------- Traduction animée sur l'image ---------- */
-const LONG = 26;
+// Grandes phrases : on coupe aux fins de phrase, et aux virgules seulement si c'est vraiment long.
+const COURT = 40, LONG = 170;
 function phrases(s) {
-  const out = [];
-  for (const part of s.trim().split(/(?<=[,;:.!?»)])\s+(?![»:;!?])/)) {
-    const last = out[out.length - 1];
-    if (last && last.length + part.length < LONG && !/[.!?]$/.test(last)) { out[out.length - 1] = last + ' ' + part; continue; }
-    // Phrase trop longue : lignes équilibrées, sans couper un mot
-    const k = Math.ceil(part.length / LONG), cible = Math.min(LONG, part.length / k + 4); let l = '';
-    for (const w of part.split(/\s+/)) { if (l && (l + ' ' + w).length > cible) { out.push(l); l = w; } else l = l ? l + ' ' + w : w; }
-    if (l) out.push(l);
-  }
-  return out;
+  const coupe = (x, re) => x.split(re), join = (l, max) => l.reduce((o, p) => {
+    const d = o[o.length - 1];
+    if (d && (d.length < COURT || p.length < COURT) && d.length + p.length < max) o[o.length - 1] = d + ' ' + p; else o.push(p);
+    return o;
+  }, []);
+  const l = coupe(s.trim().replace(/\s+/g, ' '), /(?<=[.;!?][»)\]]?) (?![»:;!?])/).flatMap(p => p.length <= LONG ? [p] : join(coupe(p, /(?<=[,:]) /), LONG));
+  return join(l, LONG);
 }
-// Paires en escalier, une fois à gauche, une fois à droite
-const POS = [{ left: '6%', top: '13%' }, { left: '15%', top: '29%' }, { right: '15%', top: '13%' }, { right: '6%', top: '29%' }];
-let timers = [];
-const later = (f, ms) => timers.push(setTimeout(f, ms));
+const PAR_LETTRE = 30, PAUSE = 650;
+let finA = 0;
+function ajuster() { // la plus grande taille qui montre toute la traduction
+  const b = $('cues'), w = $('image').clientWidth, tient = s => { b.style.fontSize = s + 'px'; return b.scrollHeight <= b.clientHeight; };
+  b.classList.remove('dense');
+  let s = w * .05;
+  if (tient(s)) { while (s > w * .043 && b.lastChild && b.lastChild.getBoundingClientRect().bottom > b.getBoundingClientRect().top + b.clientHeight * .72) tient(s -= .5); return; }
+  b.classList.add('dense');
+  while (!tient(s) && s > 12.5) s -= .25;
+}
 function jouer() {
-  timers.forEach(clearTimeout); timers = []; $('cues').replaceChildren();
-  if (!text || !$('tout').hidden || document.hidden || !$('menu').hidden) return;
-  const L = phrases(text[st.n - 1][1]); let t = 500;
-  L.forEach((s, i) => {
-    const d = 350 + s.length * 28, prev = i ? L[i - 1] : null;
-    later(() => {
-      const e = document.createElement('span'); e.className = 'cue'; e.textContent = s; e.style.setProperty('--d', d + 'ms');
-      Object.assign(e.style, POS[i % 4]); $('cues').append(e);
-      const fin = L[i + 1] ? 900 + s.length * 45 + 650 : 1600 + s.length * 50;
-      later(() => e.classList.add('out'), fin); later(() => e.remove(), fin + 650);
-    }, t);
-    t += 900 + s.length * 45;
-  });
-  later(jouer, t + 2600);
+  const b = $('cues'); b.replaceChildren(); b.className = still.matches ? 'fini' : ''; $('image').classList.remove('nu'); b.scrollTop = 0;
+  if (!text) return;
+  let t = 400;
+  for (const p of phrases(text[st.n - 1][1])) {
+    const e = document.createElement('p'); e.className = 'phrase';
+    for (const mot of p.split(' ')) {
+      const m = document.createElement('i'); if (e.firstChild) e.append(' ');
+      for (const c of mot) { const x = document.createElement('span'); x.textContent = c; x.style.setProperty('--t', t + 'ms'); m.append(x); t += PAR_LETTRE; }
+      e.append(m); t += PAR_LETTRE;
+    }
+    t += PAUSE; b.append(e);
+  }
+  finA = performance.now() + t; ajuster();
 }
-function toutLire(v) {
-  $('tout').hidden = !v;
-  if (v && text) { const b = $('tout'), p = b.firstChild; p.textContent = text[st.n - 1][1]; let s = 24; do p.style.fontSize = s + 'px'; while (b.scrollHeight > b.clientHeight && --s >= 14); b.scrollTop = 0; }
-  jouer();
-}
-$('image').onclick = () => toutLire($('tout').hidden);
-document.addEventListener('visibilitychange', jouer);
+// Toucher l'image : tout afficher tout de suite, puis masquer ou remontrer le texte
+$('image').onclick = () => {
+  const b = $('cues');
+  if (!b.classList.contains('fini') && performance.now() < finA) b.classList.add('fini');
+  else { b.classList.add('fini'); $('image').classList.toggle('nu'); }
+};
 
 /* ---------- Affichage ---------- */
 function render() {
@@ -165,11 +170,12 @@ function render() {
     let [ar, fr] = text[st.n - 1];
     // La source place la basmala devant le verset 1 : on l'affiche sur sa propre ligne, sans rien modifier.
     if (st.n === 1) { const w = ar.split(' '), b = document.createElement('span'); b.className = 'b'; b.textContent = w.slice(0, 4).join(' '); $('ar').append(b); ar = w.slice(4).join(' '); }
-    $('ar').append(ar); $('fr').textContent = fr;
+    // Espace insécable avant un signe de pause : il reste collé à son mot, les lettres ne changent pas.
+    $('ar').append(ar.replace(/ (?=[\u06D6-\u06ED])/g, '\u00A0')); $('fr').textContent = fr;
   } else $('ar').textContent = failed ? 'Texte indisponible. Vérifie ta connexion, puis appuie sur la flèche droite.' : 'Chargement du texte...';
-  $('read').scrollTop = 0; fit(); toutLire(still.matches || !$('tout').hidden); save(KEY, st);
+  $('read').scrollTop = 0; fit(); jouer(); save(KEY, st);
 }
-function go(n) { n = n > 110 ? 1 : Math.max(1, n); if (n !== st.n) { st.n = n; t0 = performance.now(); } render(); }
+function go(n) { n = n > 110 ? 1 : Math.max(1, n); if (n === st.n) return; st.n = n; t0 = performance.now(); render(); }
 function act(k) {
   if (!$('menu').hidden) menu(false);
   if (k === 'next') return !text && failed ? fetchText() : go(st.n + 1);
@@ -186,7 +192,7 @@ addEventListener('keydown', e => {
 
 /* ---------- Liste des récits, installation, état hors ligne ---------- */
 function menu(open) {
-  $('menu').hidden = !open; jouer(); if (!open) return;
+  $('menu').hidden = !open; if (!open) return;
   $('menu').replaceChildren(...RECITS.map((r, i) => { const b = document.createElement('button'), e = (RECITS[i + 1] || [111])[0] - 1; b.innerHTML = `<span>${r[1]}</span><span>${r[0]}-${e}</span>`; b.className = i === rec() ? 'on' : ''; b.onclick = () => { menu(false); go(r[0]); }; return b; }));
   addInstall();
   const f = document.createElement('button'); f.textContent = 'Revenir au verset ' + st.n; f.onclick = () => menu(false); $('menu').append(f);
@@ -234,7 +240,8 @@ const cx = $('cv').getContext('2d');
 let last = 0;
 (function loop(now) { if (now - last > 80) { last = now; drawVerse(cx, st.n, still.matches ? 2 : Math.max(0, now - t0) / 1000 + 1); } requestAnimationFrame(loop); })(performance.now());
 text ? render() : fetchText();
-new ResizeObserver(fit).observe($('zone')); document.fonts.ready.then(fit); document.fonts.addEventListener('loadingdone', fit);
+const cale = () => { fit(); ajuster(); };
+new ResizeObserver(cale).observe($('zone')); document.fonts.ready.then(cale); document.fonts.addEventListener('loadingdone', cale);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(e => console.error('Mode hors ligne indisponible', e));
 navigator.storage?.persist?.();
 </script>
