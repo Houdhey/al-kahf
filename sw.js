@@ -1,5 +1,5 @@
 // Hors ligne : tout est servi depuis le cache, puis rafraîchi en arrière-plan quand il y a du réseau.
-const CACHE = 'kahf-v13';
+const CACHE = 'kahf-v14';
 // La récitation a son propre cache : elle n'est pas retéléchargée à chaque version. À changer seulement si les fichiers changent.
 const SONS = 'kahf-audio-1', MUSHAF = 'kahf-mushaf-1';
 const SHELL = ['./', 'index.html', 'scenes.js', 'vivant.js', 'recitation.js', 'glyphes.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-180.png'];

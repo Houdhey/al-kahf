@@ -36,14 +36,13 @@ canvas{width:100%;height:100%;display:block;object-fit:cover;image-rendering:pix
 /* Traduction : les phrases s'ajoutent l'une après l'autre et restent affichées */
 #cues{position:absolute;inset:0;z-index:1;padding:5cqw 4cqw 3cqw;overflow-y:auto;scrollbar-width:none;color:#fff;font-family:var(--kh);line-height:1.55;letter-spacing:.05em;text-shadow:0 0 6px #070a1c,0 1px 2px #070a1c;transition:opacity .4s}
 #cues.plein{background:#070a1c55;text-shadow:0 0 5px #070a1c,0 0 9px #070a1c,0 1px 2px #070a1c}
-.phrase{margin-bottom:.6em}
+.phrase{margin-bottom:.6em;opacity:0;animation:devoile .9s ease-out var(--t) forwards;transition:opacity .9s ease-out}
 .phrase:nth-child(even){padding-left:6cqw}
 .phrase i{font-style:normal;white-space:nowrap}
-.phrase span{opacity:0;animation:devoile .5s ease-out var(--t) forwards}
-.fini .phrase span,.phrase.deja span{animation:none;opacity:1}
-/* En lecture, la traduction avance avec la voix */
-.voix .phrase:not(.deja) span{animation:none;opacity:0;transition:opacity .4s}
-.voix .phrase:not(.deja) span.vu{opacity:1}
+.fini .phrase,.phrase.deja{animation:none;opacity:1}
+/* En lecture, une phrase apparaît en entier dès que la voix la commence */
+.voix .phrase:not(.deja){animation:none;opacity:0}
+.voix .phrase.vu:not(.deja){opacity:1}
 @keyframes devoile{to{opacity:1}}
 
 #texte{background:#f3f5fb;display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr);min-height:0}
@@ -212,7 +211,6 @@ function paginer() {
     for (let i = 0; i < L; i = fin[i]) N++;
   }
   const rentre = l => { c.replaceChildren(...l.flatMap(x => phrases(x)).map(x => { const e = document.createElement('p'); e.className = 'phrase'; for (const w of x.split(' ')) { const i = document.createElement('i'); i.textContent = w; e.append(i, ' '); } return e; })); return c.scrollHeight <= c.clientHeight; };
-  c.style.paddingRight = 'calc(4cqw + 5px)'; // marge : les lettres animées une à une prennent un peu plus de place
   let o;
   for (let e = 0; e < 6; e++) { // une partie de plus si la traduction déborde de l'image
     const q = decouper(m, N + e, fin); if (!q) break;
@@ -222,7 +220,7 @@ function paginer() {
   z.classList.toggle('multi', o.length > 1);
   // La traduction s'accumule sur l'image tant qu'il reste de la place
   let deb = 0; o.forEach((p, k) => { if (k > deb && !rentre(o.slice(deb, k + 1).map(x => x.fr))) deb = k; p.e = deb; });
-  c.style.paddingRight = ''; pages = o;
+  pages = o;
   // Rang de la première lettre de chaque partie, pour placer les éléments animés
   let r = 0; for (const p of o) { p.r = r; r += p.fr.replace(/ /g, '').length; }
   monter(st.n, o.map(p => p.fr).join(' '));
@@ -257,22 +255,23 @@ function phrases(s) {
   return join(l, LONG);
 }
 const PAR_LETTRE = 30, PAUSE = 650;
-let debutA = 0, temps = []; // départ de l'animation et instant de chaque lettre
+let debutA = 0, temps = []; // départ de l'animation et instant où chaque lettre est censée être lue
 function rangVu() { // lettres de la traduction déjà affichées, toutes parties comprises
   if (!pages.length) return -1;
   const c = $('cues').classList, d = performance.now() - debutA;
-  return pages[page].r + (c.contains('voix') ? montre : c.contains('fini') ? lettres.length : temps.filter(x => x <= d).length);
+  return pages[page].r + (c.contains('voix') ? montre : c.contains('fini') ? total : temps.filter(x => x <= d).length);
 }
-let finA = 0, montre = 0, lettres = []; // lettres de la partie affichée, dans l'ordre
+let finA = 0, montre = 0, total = 0, lignes = []; // lettres lues et lettres de la partie affichée ; lignes : {e, d} phrase et rang de sa première lettre
 function jouer(anime) {
-  const b = $('cues'); b.replaceChildren(); b.className = lecture ? 'voix' : still.matches || !anime ? 'fini' : ''; lettres = []; montre = 0; $('image').classList.remove('nu'); b.scrollTop = 0;
+  const b = $('cues'); b.replaceChildren(); b.className = lecture ? 'voix' : still.matches || !anime ? 'fini' : ''; lignes = []; total = montre = 0; $('image').classList.remove('nu'); b.scrollTop = 0;
   let t = 400; debutA = performance.now(); temps = [];
   for (let k = pages[page].e; k <= page; k++) for (const p of phrases(pages[k].fr)) {
     const e = document.createElement('p'); e.className = k < page ? 'phrase deja' : 'phrase';
+    if (k === page) { lignes.push({ e, d: total }); e.style.setProperty('--t', t + 'ms'); }
     for (const mot of p.split(' ')) {
-      const m = document.createElement('i'); if (e.firstChild) e.append(' ');
-      for (const c of mot) { const x = document.createElement('span'); x.textContent = c; x.style.setProperty('--t', t + 'ms'); x.style.transitionDelay = m.childNodes.length * 25 + 'ms'; m.append(x); if (k === page) { temps.push(t); t += PAR_LETTRE; lettres.push(x); } }
-      e.append(m); if (k === page) t += PAR_LETTRE;
+      const m = document.createElement('i'); m.textContent = mot; if (e.firstChild) e.append(' ');
+      e.append(m);
+      if (k === page) { for (const _ of mot) { temps.push(t); t += PAR_LETTRE; total++; } t += PAR_LETTRE; }
     }
     if (k === page) t += PAUSE;
     b.append(e);
@@ -380,7 +379,7 @@ function lire() { // lit le verset affiché, à partir de la partie affichée
   const f = fichier(st.n);
   if (au.dataset.f !== f || au.error) { au.dataset.f = f; au.src = f; }
   if (au.ended && page === pages.length - 1) { if (page) tourner(0, false); caler(); } // verset terminé : on le reprend du début
-  lecture = true; bouton(); $('cues').classList.remove('fini'); $('cues').classList.add('voix'); montre = 0; lettres.forEach(x => x.classList.remove('vu'));
+  lecture = true; bouton(); $('cues').classList.remove('fini'); $('cues').classList.add('voix'); montre = 0; lignes.forEach(x => x.e.classList.remove('vu'));
   if (!enPause()) caler();
   au.play().catch(e => { if (e.name !== 'AbortError') muet(); });
 }
@@ -400,11 +399,8 @@ function suivre() {
   const k = pages.findLastIndex(p => p.i <= w); if (k !== page) tourner(k, true);
   if (w !== motVu) surligner(w);
   if (!$('cues').classList.contains('voix')) return;
-  montre = Math.max(montre, Math.ceil(avance(q, t, M) * lettres.length)); // la traduction, elle, ne recule pas
-  // un mot commencé s'affiche toujours en entier
-  while (montre && montre < lettres.length && lettres[montre].parentNode === lettres[montre - 1].parentNode) montre++;
-  const n = montre;
-  for (let i = 0; i < lettres.length; i++) lettres[i].classList.toggle('vu', i < n);
+  montre = Math.max(montre, Math.ceil(avance(q, t, M) * total)); // la traduction, elle, ne recule pas
+  lignes.forEach((l, i) => l.e.classList.toggle('vu', !i || montre > l.d)); // la première phrase commence avec la voix
 }
 function surligner(w) {
   const e = $('ar').querySelector(`[data-m="${w}"]`), c = $('ici'); if (!e) return;
