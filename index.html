@@ -36,13 +36,13 @@ canvas{width:100%;height:100%;display:block;object-fit:cover;image-rendering:pix
 /* Traduction : les phrases s'ajoutent l'une après l'autre et restent affichées */
 #cues{position:absolute;inset:0;z-index:1;padding:5cqw 4cqw 3cqw;overflow-y:auto;scrollbar-width:none;color:#fff;font-family:var(--kh);line-height:1.55;letter-spacing:.05em;text-shadow:0 0 6px #070a1c,0 1px 2px #070a1c;transition:opacity .4s}
 #cues.plein{background:#070a1c55;text-shadow:0 0 5px #070a1c,0 0 9px #070a1c,0 1px 2px #070a1c}
-.phrase{margin-bottom:.6em;opacity:0;animation:devoile .9s ease-out var(--t) forwards;transition:opacity .9s ease-out}
+.phrase{margin-bottom:.6em}
 .phrase:nth-child(even){padding-left:6cqw}
 .phrase i{font-style:normal;white-space:nowrap}
-.fini .phrase,.phrase.deja{animation:none;opacity:1}
-/* En lecture, une phrase apparaît en entier dès que la voix la commence */
-.voix .phrase:not(.deja){animation:none;opacity:0}
-.voix .phrase.vu:not(.deja){opacity:1}
+.phrase span{opacity:0;animation:devoile .8s ease-out var(--t) forwards}
+.fini .phrase span,.phrase.deja span{animation:none;opacity:1}
+/* En lecture, une phrase se déroule d'un trait dès que la voix la commence */
+.voix .phrase:not(.deja,.vu) span{animation:none}
 @keyframes devoile{to{opacity:1}}
 
 #texte{background:#f3f5fb;display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr);min-height:0}
@@ -211,6 +211,7 @@ function paginer() {
     for (let i = 0; i < L; i = fin[i]) N++;
   }
   const rentre = l => { c.replaceChildren(...l.flatMap(x => phrases(x)).map(x => { const e = document.createElement('p'); e.className = 'phrase'; for (const w of x.split(' ')) { const i = document.createElement('i'); i.textContent = w; e.append(i, ' '); } return e; })); return c.scrollHeight <= c.clientHeight; };
+  c.style.paddingRight = 'calc(4cqw + 5px)'; // marge : les lettres animées une à une prennent un peu plus de place
   let o;
   for (let e = 0; e < 6; e++) { // une partie de plus si la traduction déborde de l'image
     const q = decouper(m, N + e, fin); if (!q) break;
@@ -220,7 +221,7 @@ function paginer() {
   z.classList.toggle('multi', o.length > 1);
   // La traduction s'accumule sur l'image tant qu'il reste de la place
   let deb = 0; o.forEach((p, k) => { if (k > deb && !rentre(o.slice(deb, k + 1).map(x => x.fr))) deb = k; p.e = deb; });
-  pages = o;
+  c.style.paddingRight = ''; pages = o;
   // Rang de la première lettre de chaque partie, pour placer les éléments animés
   let r = 0; for (const p of o) { p.r = r; r += p.fr.replace(/ /g, '').length; }
   monter(st.n, o.map(p => p.fr).join(' '));
@@ -261,17 +262,17 @@ function rangVu() { // lettres de la traduction déjà affichées, toutes partie
   const c = $('cues').classList, d = performance.now() - debutA;
   return pages[page].r + (c.contains('voix') ? montre : c.contains('fini') ? total : temps.filter(x => x <= d).length);
 }
-let finA = 0, montre = 0, total = 0, lignes = []; // lettres lues et lettres de la partie affichée ; lignes : {e, d} phrase et rang de sa première lettre
+let finA = 0, montre = 0, total = 0, lignes = []; // lettres lues et lettres de la partie affichée ; lignes : {e, d, l} phrase, rang de sa première lettre, ses lettres
 function jouer(anime) {
   const b = $('cues'); b.replaceChildren(); b.className = lecture ? 'voix' : still.matches || !anime ? 'fini' : ''; lignes = []; total = montre = 0; $('image').classList.remove('nu'); b.scrollTop = 0;
   let t = 400; debutA = performance.now(); temps = [];
   for (let k = pages[page].e; k <= page; k++) for (const p of phrases(pages[k].fr)) {
     const e = document.createElement('p'); e.className = k < page ? 'phrase deja' : 'phrase';
-    if (k === page) { lignes.push({ e, d: total }); e.style.setProperty('--t', t + 'ms'); }
+    if (k === page) lignes.push({ e, d: total, l: [] });
     for (const mot of p.split(' ')) {
-      const m = document.createElement('i'); m.textContent = mot; if (e.firstChild) e.append(' ');
-      e.append(m);
-      if (k === page) { for (const _ of mot) { temps.push(t); t += PAR_LETTRE; total++; } t += PAR_LETTRE; }
+      const m = document.createElement('i'); if (e.firstChild) e.append(' ');
+      for (const c of mot) { const x = document.createElement('span'); x.textContent = c; m.append(x); if (k === page) { x.style.setProperty('--t', t + 'ms'); lignes[lignes.length - 1].l.push(x); temps.push(t); t += PAR_LETTRE; total++; } }
+      e.append(m); if (k === page) t += PAR_LETTRE;
     }
     if (k === page) t += PAUSE;
     b.append(e);
@@ -379,8 +380,7 @@ function lire() { // lit le verset affiché, à partir de la partie affichée
   const f = fichier(st.n);
   if (au.dataset.f !== f || au.error) { au.dataset.f = f; au.src = f; }
   if (au.ended && page === pages.length - 1) { if (page) tourner(0, false); caler(); } // verset terminé : on le reprend du début
-  lecture = true; bouton(); $('cues').classList.remove('fini'); $('cues').classList.add('voix'); montre = 0; lignes.forEach(x => x.e.classList.remove('vu'));
-  if (!enPause()) caler();
+  lecture = true; bouton(); $('cues').classList.remove('fini'); $('cues').classList.add('voix'); if (!enPause()) { montre = 0; lignes.forEach(x => x.e.classList.remove('vu')); caler(); } // après une pause, le texte déjà déroulé reste
   au.play().catch(e => { if (e.name !== 'AbortError') muet(); });
 }
 // En pause au milieu de la partie affichée : on reprend où on en était
@@ -400,7 +400,28 @@ function suivre() {
   if (w !== motVu) surligner(w);
   if (!$('cues').classList.contains('voix')) return;
   montre = Math.max(montre, Math.ceil(avance(q, t, M) * total)); // la traduction, elle, ne recule pas
-  lignes.forEach((l, i) => l.e.classList.toggle('vu', !i || montre > l.d)); // la première phrase commence avec la voix
+  const H = horaire(); if (H) lignes.forEach((l, i) => { if (t >= H[i] && !l.e.classList.contains('vu')) derouler(l, H[i], H[i + 1], t); });
+}
+// Instant où la voix commence chaque phrase de la partie affichée, puis la fin de la partie
+const HORAIRES = new WeakMap();
+function horaire() {
+  const p = pages[page]; if (HORAIRES.has(p)) return HORAIRES.get(p);
+  if (!(au.duration > 0)) return null; // son pas encore chargé
+  const M = MOTS[st.n - 1], dans = x => x[1] >= p.i && x[1] < p.j, H = [], fin = page < pages.length - 1 ? debut(page + 1) : au.duration;
+  for (let t = M.find(dans)[0]; t < fin && H.length < lignes.length; t += .05) {
+    const q = M.findLastIndex(x => x[0] <= t + 1e-6); if (!dans(M[q])) continue;
+    const v = avance(q, t, M) * total; while (H.length < lignes.length && (!H.length || v > lignes[H.length].d)) H.push(t);
+  }
+  while (H.length <= lignes.length) H.push(fin);
+  HORAIRES.set(p, H); return H;
+}
+// La phrase se déroule à vitesse constante, sans attendre chaque mot, et se termine un peu avant la voix
+const LETTRE_MAX = 90, FONDU_LETTRE = .8;
+function derouler(l, a, b, t) {
+  const n = l.e.textContent.length, d = Math.max((b - a) * .5, (b - a) * .92 - FONDU_LETTRE * st.vitesse);
+  const pas = Math.min(LETTRE_MAX, d * 1000 / n) / st.vitesse, deja = (t - a) * 1000 / st.vitesse; let k = 0;
+  for (const m of l.e.children) { for (const x of m.children) x.style.setProperty('--t', Math.round(pas * k++ - deja) + 'ms'); k++; }
+  l.e.classList.add('vu');
 }
 function surligner(w) {
   const e = $('ar').querySelector(`[data-m="${w}"]`), c = $('ici'); if (!e) return;
